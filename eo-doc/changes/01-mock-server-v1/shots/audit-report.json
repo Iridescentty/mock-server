@@ -1,0 +1,518 @@
+{
+  "base": "http://127.0.0.1:3000",
+  "startedAt": "2026-12-02T16:38:41.383Z",
+  "matrix": [
+    {
+      "page": "/",
+      "width": 1280,
+      "theme": "light",
+      "file": "3-workbench-1280-light.png",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "noHorizontalScroll": true,
+      "bodyFont": "\"Instrument Sans\", \"Noto Sans SC\", sans-serif",
+      "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
+      "monoFont": "\"IBM Plex Mono\", monospace",
+      "tabularCells": true,
+      "cellCount": 25,
+      "gradients": 0,
+      "bannedFonts": 0,
+      "radii": {
+        "island": "12px",
+        "card": "8px",
+        "control": "6px"
+      },
+      "vars": {
+        "--paper-canvas": "#f6f8fb",
+        "--paper-sheet": "#ffffff",
+        "--ink-primary": "#141c2b",
+        "--indigo": "#3730a3",
+        "--ochre-fg": "#b45309",
+        "--teal-fg": "#0f766e",
+        "--rose-fg": "#be123c",
+        "--emerald-fg": "#047857"
+      },
+      "bodyBackground": "rgb(246, 248, 251)"
+    },
+    {
+      "page": "/docs/share",
+      "width": 1280,
+      "theme": "light",
+      "file": "3-share-1280-light.png",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "noHorizontalScroll": true,
+      "bodyFont": "\"Instrument Sans\", \"Noto Sans SC\", sans-serif",
+      "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
+      "monoFont": "\"IBM Plex Mono\", monospace",
+      "tabularCells": true,
+      "cellCount": 102,
+      "gradients": 0,
+      "bannedFonts": 0,
+      "radii": {
+        "island": "12px",
+        "card": "6px",
+        "control": "6px"
+      },
+      "vars": {
+        "--paper-canvas": "#f6f8fb",
+        "--paper-sheet": "#ffffff",
+        "--ink-primary": "#141c2b",
+        "--indigo": "#3730a3",
+        "--ochre-fg": "#b45309",
+        "--teal-fg": "#0f766e",
+        "--rose-fg": "#be123c",
+        "--emerald-fg": "#047857"
+      },
+      "bodyBackground": "rgb(246, 248, 251)"
+    },
+    {
+      "page": "/",
+      "width": 768,
+      "theme": "light",
+      "file": "3-workbench-768-light.png",
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "noHorizontalScroll": true,
+      "bodyFont": "\"Instrument Sans\", \"Noto Sans SC\", sans-serif",
+      "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
+      "monoFont": "\"IBM Plex Mono\", monospace",
+      "tabularCells": true,
+      "cellCount": 25,
+      "gradients": 0,
+      "bannedFonts": 0,
+      "radii": {
+        "island": "12px",
+        "card": "8px",
+        "control": "6px"
+      },
+      "vars": {
+        "--paper-canvas": "#f6f8fb",
+        "--paper-sheet": "#ffffff",
+        "--ink-primary": "#141c2b",
+        "--indigo": "#3730a3",
+        "--ochre-fg": "#b45309",
+        "--teal-fg": "#0f766e",
+        "--rose-fg": "#be123c",
+        "--emerald-fg": "#047857"
+      },
+      "bodyBackground": "rgb(246, 248, 251)"
+    },
+    {
+      "page": "/docs/share",
+      "width": 768,
+      "theme": "light",
+      "file": "3-share-768-light.png",
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "noHorizontalScroll": true,
+      "bodyFont": "\"Instrument Sans\", \"Noto Sans SC\", sans-serif",
+      "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
+      "monoFont": "\"IBM Plex Mono\", monospace",
+      "tabularCells": true,
+      "cellCount": 102,
+      "gradients": 0,
+      "bannedFonts": 0,
+      "radii": {
+        "island": "12px",
+        "card": "6px",
+        "control": "6px"
+      },
+      "vars": {
+        "--paper-canvas": "#f6f8fb",
+        "--paper-sheet": "#ffffff",
+        "--ink-primary": "#141c2b",
+        "--indigo": "#3730a3",
+        "--ochre-fg": "#b45309",
+        "--teal-fg": "#0f766e",
+        "--rose-fg": "#be123c",
+        "--emerald-fg": "#047857"
+      },
+      "bodyBackground": "rgb(246, 248, 251)"
+    },
+    {
+      "page": "/",
+      "width": 375,
+      "theme": "light",
+      "file": "3-workbench-375-light.png",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "noHorizontalScroll": true,
+      "bodyFont": "\"Instrument Sans\", \"Noto Sans SC\", sans-serif",
+      "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
+      "monoFont": "\"IBM Plex Mono\", monospace",
+      "tabularCells": true,
+      "cellCount": 25,
+      "gradients": 0,
+      "bannedFonts": 0,
+      "radii": {
+        "island": "12px",
+        "card": "8px",
+        "control": "6px"
+      },
+      "vars": {
+        "--paper-canvas": "#f6f8fb",
+        "--paper-sheet": "#ffffff",
+        "--ink-primary": "#141c2b",
+        "--indigo": "#3730a3",
+        "--ochre-fg": "#b45309",
+        "--teal-fg": "#0f766e",
+        "--rose-fg": "#be123c",
+        "--emerald-fg": "#047857"
+      },
+      "bodyBackground": "rgb(246, 248, 251)"
+    },
+    {
+      "page": "/docs/share",
+      "width": 375,
+      "theme": "light",
+      "file": "3-share-375-light.png",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "noHorizontalScroll": true,
+      "bodyFont": "\"Instrument Sans\", \"Noto Sans SC\", sans-serif",
+      "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
+      "monoFont": "\"IBM Plex Mono\", monospace",
+      "tabularCells": true,
+      "cellCount": 102,
+      "gradients": 0,
+      "bannedFonts": 0,
+      "radii": {
+        "island": "12px",
+        "card": "6px",
+        "control": "6px"
+      },
+      "vars": {
+        "--paper-canvas": "#f6f8fb",
+        "--paper-sheet": "#ffffff",
+        "--ink-primary": "#141c2b",
+        "--indigo": "#3730a3",
+        "--ochre-fg": "#b45309",
+        "--teal-fg": "#0f766e",
+        "--rose-fg": "#be123c",
+        "--emerald-fg": "#047857"
+      },
+      "bodyBackground": "rgb(246, 248, 251)"
+    },
+    {
+      "page": "/",
+      "width": 1280,
+      "theme": "dark",
+      "file": "3-workbench-1280-dark.png",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "noHorizontalScroll": true,
+      "bodyFont": "\"Instrument Sans\", \"Noto Sans SC\", sans-serif",
+      "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
+      "monoFont": "\"IBM Plex Mono\", monospace",
+      "tabularCells": true,
+      "cellCount": 25,
+      "gradients": 0,
+      "bannedFonts": 0,
+      "radii": {
+        "island": "12px",
+        "card": "8px",
+        "control": "6px"
+      },
+      "vars": {
+        "--paper-canvas": "#0e121b",
+        "--paper-sheet": "#151b28",
+        "--ink-primary": "#e6ecf5",
+        "--indigo": "#6366f1",
+        "--ochre-fg": "#fbbf24",
+        "--teal-fg": "#2dd4bf",
+        "--rose-fg": "#fb7185",
+        "--emerald-fg": "#34d399"
+      },
+      "bodyBackground": "rgb(14, 18, 27)"
+    },
+    {
+      "page": "/docs/share",
+      "width": 1280,
+      "theme": "dark",
+      "file": "3-share-1280-dark.png",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "noHorizontalScroll": true,
+      "bodyFont": "\"Instrument Sans\", \"Noto Sans SC\", sans-serif",
+      "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
+      "monoFont": "\"IBM Plex Mono\", monospace",
+      "tabularCells": true,
+      "cellCount": 102,
+      "gradients": 0,
+      "bannedFonts": 0,
+      "radii": {
+        "island": "12px",
+        "card": "6px",
+        "control": "6px"
+      },
+      "vars": {
+        "--paper-canvas": "#0e121b",
+        "--paper-sheet": "#151b28",
+        "--ink-primary": "#e6ecf5",
+        "--indigo": "#6366f1",
+        "--ochre-fg": "#fbbf24",
+        "--teal-fg": "#2dd4bf",
+        "--rose-fg": "#fb7185",
+        "--emerald-fg": "#34d399"
+      },
+      "bodyBackground": "rgb(14, 18, 27)"
+    },
+    {
+      "page": "/",
+      "width": 768,
+      "theme": "dark",
+      "file": "3-workbench-768-dark.png",
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "noHorizontalScroll": true,
+      "bodyFont": "\"Instrument Sans\", \"Noto Sans SC\", sans-serif",
+      "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
+      "monoFont": "\"IBM Plex Mono\", monospace",
+      "tabularCells": true,
+      "cellCount": 25,
+      "gradients": 0,
+      "bannedFonts": 0,
+      "radii": {
+        "island": "12px",
+        "card": "8px",
+        "control": "6px"
+      },
+      "vars": {
+        "--paper-canvas": "#0e121b",
+        "--paper-sheet": "#151b28",
+        "--ink-primary": "#e6ecf5",
+        "--indigo": "#6366f1",
+        "--ochre-fg": "#fbbf24",
+        "--teal-fg": "#2dd4bf",
+        "--rose-fg": "#fb7185",
+        "--emerald-fg": "#34d399"
+      },
+      "bodyBackground": "rgb(14, 18, 27)"
+    },
+    {
+      "page": "/docs/share",
+      "width": 768,
+      "theme": "dark",
+      "file": "3-share-768-dark.png",
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "noHorizontalScroll": true,
+      "bodyFont": "\"Instrument Sans\", \"Noto Sans SC\", sans-serif",
+      "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
+      "monoFont": "\"IBM Plex Mono\", monospace",
+      "tabularCells": true,
+      "cellCount": 102,
+      "gradients": 0,
+      "bannedFonts": 0,
+      "radii": {
+        "island": "12px",
+        "card": "6px",
+        "control": "6px"
+      },
+      "vars": {
+        "--paper-canvas": "#0e121b",
+        "--paper-sheet": "#151b28",
+        "--ink-primary": "#e6ecf5",
+        "--indigo": "#6366f1",
+        "--ochre-fg": "#fbbf24",
+        "--teal-fg": "#2dd4bf",
+        "--rose-fg": "#fb7185",
+        "--emerald-fg": "#34d399"
+      },
+      "bodyBackground": "rgb(14, 18, 27)"
+    },
+    {
+      "page": "/",
+      "width": 375,
+      "theme": "dark",
+      "file": "3-workbench-375-dark.png",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "noHorizontalScroll": true,
+      "bodyFont": "\"Instrument Sans\", \"Noto Sans SC\", sans-serif",
+      "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
+      "monoFont": "\"IBM Plex Mono\", monospace",
+      "tabularCells": true,
+      "cellCount": 25,
+      "gradients": 0,
+      "bannedFonts": 0,
+      "radii": {
+        "island": "12px",
+        "card": "8px",
+        "control": "6px"
+      },
+      "vars": {
+        "--paper-canvas": "#0e121b",
+        "--paper-sheet": "#151b28",
+        "--ink-primary": "#e6ecf5",
+        "--indigo": "#6366f1",
+        "--ochre-fg": "#fbbf24",
+        "--teal-fg": "#2dd4bf",
+        "--rose-fg": "#fb7185",
+        "--emerald-fg": "#34d399"
+      },
+      "bodyBackground": "rgb(14, 18, 27)"
+    },
+    {
+      "page": "/docs/share",
+      "width": 375,
+      "theme": "dark",
+      "file": "3-share-375-dark.png",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "noHorizontalScroll": true,
+      "bodyFont": "\"Instrument Sans\", \"Noto Sans SC\", sans-serif",
+      "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
+      "monoFont": "\"IBM Plex Mono\", monospace",
+      "tabularCells": true,
+      "cellCount": 102,
+      "gradients": 0,
+      "bannedFonts": 0,
+      "radii": {
+        "island": "12px",
+        "card": "6px",
+        "control": "6px"
+      },
+      "vars": {
+        "--paper-canvas": "#0e121b",
+        "--paper-sheet": "#151b28",
+        "--ink-primary": "#e6ecf5",
+        "--indigo": "#6366f1",
+        "--ochre-fg": "#fbbf24",
+        "--teal-fg": "#2dd4bf",
+        "--rose-fg": "#fb7185",
+        "--emerald-fg": "#34d399"
+      },
+      "bodyBackground": "rgb(14, 18, 27)"
+    }
+  ],
+  "flows": [
+    {
+      "name": "顶栏地址复制",
+      "ok": true
+    },
+    {
+      "name": "分组筛选与检索",
+      "ok": true,
+      "detail": {
+        "ndbOnly": true,
+        "searchCount": 1
+      }
+    },
+    {
+      "name": "分组批量启停",
+      "ok": true
+    },
+    {
+      "name": "异常激活场景醒目高亮",
+      "ok": true,
+      "detail": {
+        "border": "rgb(250, 171, 182)"
+      }
+    },
+    {
+      "name": "HTTP 表格 → 右侧 JSON 实时同步",
+      "ok": true
+    },
+    {
+      "name": "行情一键造数",
+      "ok": true
+    },
+    {
+      "name": "JSON → 表格反解析与包壳冲突二选一",
+      "ok": true,
+      "detail": {
+        "conflictShown": true,
+        "reparsed": true,
+        "envelope": "none"
+      }
+    },
+    {
+      "name": "必填校验 + 异常场景优先 400 轻提示",
+      "ok": true
+    },
+    {
+      "name": "HTTP 三页签编辑",
+      "ok": true,
+      "detail": {
+        "rules": 3,
+        "params": true
+      }
+    },
+    {
+      "name": "Cmd/Ctrl+S 保存",
+      "ok": true
+    },
+    {
+      "name": "HTTP 在线试调",
+      "ok": true
+    },
+    {
+      "name": "NDB 表格 + 线缆透镜 + 复权前置拦截",
+      "ok": true,
+      "detail": {
+        "wire": true,
+        "adjustBlock": true
+      }
+    },
+    {
+      "name": "NDB 多子表与三页签",
+      "ok": true,
+      "detail": {
+        "multi": true,
+        "match": true
+      }
+    },
+    {
+      "name": "底部可折叠 SSE 抓包台",
+      "ok": true,
+      "detail": {
+        "captured": true,
+        "collapsed": true
+      }
+    },
+    {
+      "name": "错误模板与包壳管理（引用降级转内联）",
+      "ok": true,
+      "detail": {
+        "detach": true,
+        "detached": true,
+        "envelopes": 4
+      }
+    },
+    {
+      "name": "Eolink 直传增量导入向导",
+      "ok": true,
+      "detail": {
+        "previewOk": true,
+        "imported": true
+      }
+    },
+    {
+      "name": "系统设置与导入导出弹窗",
+      "ok": true,
+      "detail": {
+        "pwd": true,
+        "tls": true,
+        "warn": true,
+        "transfer": true
+      }
+    },
+    {
+      "name": "明暗主题切换",
+      "ok": true
+    },
+    {
+      "name": "只读页隐藏编辑入口并经 :3000 内部转发试调",
+      "ok": true,
+      "detail": {
+        "readonly": true,
+        "shareTrial": true
+      }
+    }
+  ],
+  "consoleErrors": [],
+  "failures": [],
+  "consoleErrorCount": 0
+}

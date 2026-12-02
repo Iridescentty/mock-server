@@ -9,7 +9,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "npm run build --workspace @mock-server/shared && npm run build --workspace @mock-server/server",
+    "build": "npm run build --workspace @mock-server/shared && npm run build --workspace @mock-server/server && npm run build --workspace @mock-server/web",
     "test": "npm run build && npm test --workspaces --if-present",
     "start": "node --env-file-if-exists=.env packages/server/dist/index.js"
   },
