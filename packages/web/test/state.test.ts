@@ -9,6 +9,7 @@ import {
   isSaveShortcut,
   moveItem,
   ndbFaultIssue,
+  patchFault,
   regexIssue,
   removeScene,
   requiredPriorityHint,
@@ -80,6 +81,20 @@ test("NDB fault and regex validators mirror the server rules", () => {
   assert.equal(regexIssue(http().conditionRules), null);
   const risky = [{ enabled: true, sceneId: "e", conditions: [{ source: "query" as const, key: "a", operator: "regex" as const, value: "(a+)+$" }] }];
   assert.match(regexIssue(risky)!, /被拦截/);
+});
+
+test("patchFault zeroes residual delayMs when switching away from delay action", () => {
+  const delayed = { action: "delay" as const, delayMs: 3500, status: 504 };
+  assert.deepEqual(patchFault(delayed, { action: "return" }), { action: "return", delayMs: 0, status: 504 });
+  assert.deepEqual(patchFault(delayed, { action: "disconnect" }), { action: "disconnect", delayMs: 0, status: 504 });
+  assert.deepEqual(patchFault({ action: "delay", delayMs: 2000, msg_code: -1, msg: "err" }, { action: "hang" }), {
+    action: "hang",
+    delayMs: 0,
+    msg_code: -1,
+    msg: "err",
+  });
+  assert.deepEqual(patchFault({ action: "return", status: 500 }, { action: "delay" }), { action: "delay", status: 500 });
+  assert.deepEqual(patchFault(delayed, { delayMs: 1200 }), { action: "delay", delayMs: 1200, status: 504 });
 });
 
 const kline = (patch: Partial<HumanTable> = {}): HumanTable => ({

@@ -1,6 +1,6 @@
 {
   "base": "http://127.0.0.1:3000",
-  "startedAt": "2026-12-02T16:38:41.383Z",
+  "startedAt": "2026-12-02T20:27:31.337Z",
   "matrix": [
     {
       "page": "/",
@@ -46,7 +46,7 @@
       "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
       "monoFont": "\"IBM Plex Mono\", monospace",
       "tabularCells": true,
-      "cellCount": 102,
+      "cellCount": 126,
       "gradients": 0,
       "bannedFonts": 0,
       "radii": {
@@ -110,7 +110,7 @@
       "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
       "monoFont": "\"IBM Plex Mono\", monospace",
       "tabularCells": true,
-      "cellCount": 102,
+      "cellCount": 126,
       "gradients": 0,
       "bannedFonts": 0,
       "radii": {
@@ -174,7 +174,7 @@
       "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
       "monoFont": "\"IBM Plex Mono\", monospace",
       "tabularCells": true,
-      "cellCount": 102,
+      "cellCount": 126,
       "gradients": 0,
       "bannedFonts": 0,
       "radii": {
@@ -238,7 +238,7 @@
       "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
       "monoFont": "\"IBM Plex Mono\", monospace",
       "tabularCells": true,
-      "cellCount": 102,
+      "cellCount": 126,
       "gradients": 0,
       "bannedFonts": 0,
       "radii": {
@@ -302,7 +302,7 @@
       "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
       "monoFont": "\"IBM Plex Mono\", monospace",
       "tabularCells": true,
-      "cellCount": 102,
+      "cellCount": 126,
       "gradients": 0,
       "bannedFonts": 0,
       "radii": {
@@ -366,7 +366,7 @@
       "headingFont": "\"Bricolage Grotesque\", \"Noto Sans SC\", sans-serif",
       "monoFont": "\"IBM Plex Mono\", monospace",
       "tabularCells": true,
-      "cellCount": 102,
+      "cellCount": 126,
       "gradients": 0,
       "bannedFonts": 0,
       "radii": {
@@ -408,7 +408,7 @@
       "name": "异常激活场景醒目高亮",
       "ok": true,
       "detail": {
-        "border": "rgb(250, 171, 182)"
+        "border": "rgb(249, 173, 184)"
       }
     },
     {
@@ -502,6 +502,17 @@
     {
       "name": "明暗主题切换",
       "ok": true
+    },
+    {
+      "name": "只读页渲染异常场景表、table.query 示例与匹配特征",
+      "ok": true,
+      "detail": {
+        "faultTableCount": 3,
+        "hasHttpRule": true,
+        "hasNdbFault": true,
+        "hasQueryCall": true,
+        "hasFeatures": true
+      }
     },
     {
       "name": "只读页隐藏编辑入口并经 :3000 内部转发试调",

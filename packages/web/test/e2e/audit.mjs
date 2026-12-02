@@ -347,6 +347,28 @@ try {
   await navigate("/docs/share");
   await evaluate(helpers);
   const readonly = await evaluate("!window.__q('button', '保存') && !document.querySelector('.switch') && !window.__q('.nav-tab', '系统设置')");
+  const shareDocsRich = await evaluate(`(() => {
+    const faultTables = [...document.querySelectorAll('table[aria-label$="异常场景与触发规则"]')];
+    const faultText = faultTables.map((t) => t.textContent).join(' ');
+    const queryBlocks = [...document.querySelectorAll('pre[aria-label$="调用示例"]')].map((p) => p.textContent).join(' ');
+    const hasFeatures = !!window.__q('h3', '匹配特征说明');
+    return {
+      faultTableCount: faultTables.length,
+      hasHttpRule: faultText.includes('query.tradeDate') && faultText.includes('19700101'),
+      hasNdbFault: faultText.includes('-48') && faultText.includes('库不存在'),
+      hasQueryCall: queryBlocks.includes('table.query(') && queryBlocks.includes('getMarketSentimentInSemiFloatLayer()'),
+      hasFeatures,
+    };
+  })()`);
+  check(
+    "只读页渲染异常场景表、table.query 示例与匹配特征",
+    shareDocsRich.faultTableCount >= 3 &&
+      shareDocsRich.hasHttpRule &&
+      shareDocsRich.hasNdbFault &&
+      shareDocsRich.hasQueryCall &&
+      shareDocsRich.hasFeatures,
+    shareDocsRich,
+  );
   await evaluate("window.__click('button', '在线试调')");
   await evaluate("window.__click('.card button', '发送')");
   const shareTrial = await waitFor("!!window.__q('.card .pill', 'HTTP')").catch(() => false);

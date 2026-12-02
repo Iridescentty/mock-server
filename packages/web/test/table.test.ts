@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Field } from "@mock-server/shared";
+import type { EndpointScene, Field } from "@mock-server/shared";
 import {
   addField,
+  alignCustomScenes,
   editTargets,
   fieldAt,
   normalizeRoot,
@@ -93,4 +94,26 @@ test("priceTone reads explicit sign prefixes only", () => {
   assert.equal(priceTone("-9.98%"), "down");
   assert.equal(priceTone(-1), "down");
   assert.equal(priceTone("1520.00"), "");
+});
+
+test("alignCustomScenes synchronizes sibling CUSTOM_DATA scenes whenever schema changes", () => {
+  const scenes: EndpointScene[] = [
+    { id: "s1", name: "默认正常回包", isDefault: true, type: "CUSTOM_DATA", data: { tradeDate: "20261202", list: [{ code: "600519.SH" }] } },
+    { id: "s2", name: "涨停边界", type: "CUSTOM_DATA", data: { tradeDate: "20261203", list: [{ code: "300750.SZ" }] } },
+    { id: "err", name: "系统繁忙", type: "ERROR_REF", errorTemplateId: "t1", data: null },
+  ];
+  const added = addField(schema, scenes[0].data, ["list"], "turnoverRate", "Number");
+  const afterAdd = alignCustomScenes(scenes, "s1", { data: added.data }, added.schema);
+  assert.deepEqual(afterAdd[0].data, { tradeDate: "20261202", list: [{ code: "600519.SH", turnoverRate: 0 }] });
+  assert.deepEqual(afterAdd[1].data, { tradeDate: "20261203", list: [{ code: "300750.SZ", turnoverRate: 0 }] });
+  assert.equal(afterAdd[2].data, null);
+
+  const removed = removeField(added.schema, afterAdd[0].data, ["list"], "code");
+  const afterRemove = alignCustomScenes(afterAdd, "s1", { data: removed.data }, removed.schema);
+  assert.deepEqual(afterRemove[0].data, { tradeDate: "20261202", list: [{ turnoverRate: 0 }] });
+  assert.deepEqual(afterRemove[1].data, { tradeDate: "20261203", list: [{ turnoverRate: 0 }] });
+
+  const rowOnly = alignCustomScenes(afterRemove, "s1", { data: { tradeDate: "20990101", list: [{ turnoverRate: 9.5 }] } });
+  assert.deepEqual(rowOnly[0].data, { tradeDate: "20990101", list: [{ turnoverRate: 9.5 }] });
+  assert.deepEqual(rowOnly[1].data, { tradeDate: "20261203", list: [{ turnoverRate: 0 }] });
 });

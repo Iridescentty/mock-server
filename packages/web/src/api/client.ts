@@ -2,8 +2,8 @@ import type {
   CaptureLog,
   ConfigImportEntry,
   EnvelopePreset,
-  EolinkImportResult,
-  EolinkPreviewItem,
+  EolinkImportResponse,
+  EolinkPreviewResponse,
   EolinkRequest,
   ErrorTemplate,
   Group,
@@ -123,9 +123,9 @@ export function createClient(fetcher: Fetcher = (i, init) => fetch(i, init), bas
     },
     eolink: {
       preview: async (req: EolinkRequest) =>
-        (await call<{ items: EolinkPreviewItem[] }>("POST", "/eolink/preview", req)).items,
+        (await call<EolinkPreviewResponse>("POST", "/eolink/preview", req)).items,
       import: async (req: EolinkRequest) =>
-        (await call<{ items: EolinkImportResult[] }>("POST", "/eolink/import", req)).items,
+        (await call<EolinkImportResponse>("POST", "/eolink/import", req)).items,
     },
     transfer: {
       exportConfig: (groupIds?: string[]) => call<Catalog>("POST", "/config/export", { groupIds }),

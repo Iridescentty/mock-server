@@ -89,6 +89,7 @@ if (!ndb.some((e) => e.target === "md.quote/day")) {
     groupId: ndbGroup.id,
     mode: "SQL",
     target: "md.quote/day",
+    features: { targetKeys: ["600519.SH"] },
     tableMode: "SINGLE",
     data: {
       fields: [

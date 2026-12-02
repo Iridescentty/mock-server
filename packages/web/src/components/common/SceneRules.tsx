@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Condition, Endpoint, EndpointScene, ErrorTemplate, Fault, Json, Rule } from "@mock-server/shared";
 import { Icon } from "./Icon.tsx";
 import { Field, Notice, Pill, Switch } from "./ui.tsx";
-import { OPERATORS, SOURCES, createScene, moveItem, ndbFaultIssue, newRule, regexIssue, removeScene } from "../../state/scenes.ts";
+import { OPERATORS, SOURCES, createScene, moveItem, ndbFaultIssue, newRule, patchFault, regexIssue, removeScene } from "../../state/scenes.ts";
 import { parseJsonText } from "../../state/format.ts";
 
 const typeLabel: Record<EndpointScene["type"], string> = {
@@ -41,7 +41,7 @@ export function FaultEditor({
   fault: Fault;
   onChange: (f: Fault) => void;
 }) {
-  const set = (patch: Partial<Fault>) => onChange({ ...fault, ...patch });
+  const set = (patch: Partial<Fault>) => onChange(patchFault(fault, patch));
   if (protocol === "HTTP")
     return (
       <div className="form-grid">

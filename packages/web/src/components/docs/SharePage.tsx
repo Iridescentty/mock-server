@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
-import type { Field, HttpEndpoint, NdbEndpoint, ShareData } from "@mock-server/shared";
-import { envelopes, wrap } from "@mock-server/shared";
+import type { EnvelopePreset, ErrorTemplate, Field, HttpEndpoint, NdbEndpoint, ShareData } from "@mock-server/shared";
 import { api } from "../../api/client.ts";
 import { THEME_KEY, resolveTheme, type Theme } from "../../state/scenes.ts";
 import { compactJson } from "../../state/format.ts";
 import { asNdbData, tablesOf } from "../../state/ndb.ts";
 import { formatCell } from "../../state/table.ts";
+import {
+  buildHttpSample,
+  buildNdbQueryCall,
+  summarizeFaultScenes,
+  summarizeNdbFeatures,
+  type DocFaultRow,
+} from "../../state/docs.ts";
 import { copyText } from "../../state/store.tsx";
 import { Icon } from "../common/Icon.tsx";
 import { Empty, Notice, Pill } from "../common/ui.tsx";
@@ -16,16 +22,6 @@ function flatten(f: Field, prefix = ""): [string, string, string][] {
   const rows: [string, string, string][] = f.key ? [[path, f.type, f.description ?? ""]] : [];
   for (const c of f.children ?? []) rows.push(...flatten(c, f.key ? path + "." : prefix));
   return rows;
-}
-
-function httpSample(e: HttpEndpoint) {
-  const scene = e.scenes.find((s) => s.isDefault);
-  const env = envelopes.find((x) => x.id === e.envelopeId);
-  try {
-    return env ? wrap(env, scene?.data ?? null, scene?.page ?? {}, e.schema) : scene?.data;
-  } catch {
-    return scene?.data;
-  }
 }
 
 const anchor = (kind: string, id: string) => kind + "-" + id;
@@ -134,10 +130,23 @@ export function SharePage() {
               </section>
             )}
             {data.httpEndpoints.map((e) => (
-              <HttpDoc key={e.id} e={e} open={trial === e.id} onTrial={() => setTrial(trial === e.id ? null : e.id)} />
+              <HttpDoc
+                key={e.id}
+                e={e}
+                envelopes={data.envelopes}
+                errorTemplates={data.errorTemplates}
+                open={trial === e.id}
+                onTrial={() => setTrial(trial === e.id ? null : e.id)}
+              />
             ))}
             {data.ndbEndpoints.map((e) => (
-              <NdbDoc key={e.id} e={e} open={trial === e.id} onTrial={() => setTrial(trial === e.id ? null : e.id)} />
+              <NdbDoc
+                key={e.id}
+                e={e}
+                errorTemplates={data.errorTemplates}
+                open={trial === e.id}
+                onTrial={() => setTrial(trial === e.id ? null : e.id)}
+              />
             ))}
           </main>
         </div>
@@ -146,8 +155,52 @@ export function SharePage() {
   );
 }
 
-function HttpDoc({ e, open, onTrial }: { e: HttpEndpoint; open: boolean; onTrial: () => void }) {
+function FaultScenesTable({ name, rows }: { name: string; rows: DocFaultRow[] }) {
+  if (!rows.length) return null;
+  return (
+    <>
+      <h3 className="section-title">异常场景与触发规则</h3>
+      <div className="table-wrap">
+        <table className="grid" aria-label={name + " 异常场景与触发规则"}>
+          <thead>
+            <tr>
+              <th>场景</th>
+              <th>状态码 / 动作</th>
+              <th>错误文案 / 响应摘要</th>
+              <th>触发规则</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td>{r.name}</td>
+                <td className="mono">{r.code}</td>
+                <td className="mono">{r.summary}</td>
+                <td className="mono">{r.rules}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function HttpDoc({
+  e,
+  envelopes,
+  errorTemplates,
+  open,
+  onTrial,
+}: {
+  e: HttpEndpoint;
+  envelopes: EnvelopePreset[];
+  errorTemplates: ErrorTemplate[];
+  open: boolean;
+  onTrial: () => void;
+}) {
   const fields = flatten(e.schema);
+  const faultRows = summarizeFaultScenes(e, errorTemplates);
   const query = e.params
     .filter((p) => p.source === "query")
     .map((p) => encodeURIComponent(p.name) + "=" + encodeURIComponent(String(p.example ?? "")))
@@ -234,15 +287,29 @@ function HttpDoc({ e, open, onTrial }: { e: HttpEndpoint; open: boolean; onTrial
         </table>
       </div>
       <h3 className="section-title">响应示例</h3>
-      <pre className="code-block">{compactJson(httpSample(e))}</pre>
+      <pre className="code-block">{compactJson(buildHttpSample(e, envelopes))}</pre>
+      <FaultScenesTable name={e.name} rows={faultRows} />
     </section>
   );
 }
 
-function NdbDoc({ e, open, onTrial }: { e: NdbEndpoint; open: boolean; onTrial: () => void }) {
+function NdbDoc({
+  e,
+  errorTemplates,
+  open,
+  onTrial,
+}: {
+  e: NdbEndpoint;
+  errorTemplates: ErrorTemplate[];
+  open: boolean;
+  onTrial: () => void;
+}) {
   const scene = e.scenes.find((s) => s.isDefault);
   const tables = tablesOf(e.tableMode, asNdbData(scene?.data));
   const first = Object.values(tables)[0];
+  const columns = first?.fields.map((f) => f.name) ?? [];
+  const featureItems = summarizeNdbFeatures(e.features);
+  const faultRows = summarizeFaultScenes(e, errorTemplates);
   return (
     <section className="island doc-section" id={anchor("ndb", e.id)}>
       <div className="row between">
@@ -264,7 +331,21 @@ function NdbDoc({ e, open, onTrial }: { e: NdbEndpoint; open: boolean; onTrial: 
       {e.description && <p className="helper">{e.description}</p>}
       {open && (
         <div className="card">
-          <NdbTrialPanel initial={sampleSql(e.mode, e.target, first?.fields.map((f) => f.name))} />
+          <NdbTrialPanel initial={sampleSql(e.mode, e.target, columns)} />
+        </div>
+      )}
+      <h3 className="section-title">四端调用示例</h3>
+      <pre className="code-block" aria-label={e.name + " 调用示例"}>{buildNdbQueryCall(e, columns)}</pre>
+      {featureItems.length > 0 && (
+        <div className="stack tight">
+          <h3 className="section-title">匹配特征说明</h3>
+          <div className="card">
+            {featureItems.map((item) => (
+              <span key={item} className="mono text-14">
+                {item}
+              </span>
+            ))}
+          </div>
         </div>
       )}
       {Object.entries(tables).map(([name, t]) => (
@@ -276,6 +357,7 @@ function NdbDoc({ e, open, onTrial }: { e: NdbEndpoint; open: boolean; onTrial: 
                 <tr>
                   <th>列名</th>
                   <th>NDB 类型</th>
+                  <th>精度</th>
                   <th>主键</th>
                   <th>说明</th>
                   <th>示例值</th>
@@ -286,6 +368,7 @@ function NdbDoc({ e, open, onTrial }: { e: NdbEndpoint; open: boolean; onTrial: 
                   <tr key={f.name}>
                     <td className="mono">{f.name}</td>
                     <td className="mono">{f.type}</td>
+                    <td className="mono">{/x(\d+)/.exec(f.type)?.[1] ?? "—"}</td>
                     <td>{f.primaryKey ? "是" : ""}</td>
                     <td>{f.description}</td>
                     <td className="mono">{t.rows[0] ? formatCell(t.rows[0][f.name]) : ""}</td>
@@ -297,6 +380,7 @@ function NdbDoc({ e, open, onTrial }: { e: NdbEndpoint; open: boolean; onTrial: 
           {t.adjust && <p className="small muted">附带 adjust / factor 复权因子表（{t.adjust.length} 条）</p>}
         </div>
       ))}
+      <FaultScenesTable name={e.name} rows={faultRows} />
     </section>
   );
 }

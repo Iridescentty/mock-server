@@ -153,6 +153,14 @@ export function resolveTheme(stored: string | null | undefined): Theme {
   return stored === "dark" ? "dark" : "light";
 }
 
+export function patchFault(fault: Fault, patch: Partial<Fault>): Fault {
+  const next: Fault = { ...fault, ...patch };
+  if (patch.action !== undefined && patch.action !== "delay" && patch.delayMs === undefined) {
+    next.delayMs = 0;
+  }
+  return next;
+}
+
 export function ndbFaultIssue(f: Fault | undefined): string | null {
   if (!f) return "缺少错误定义";
   if (f.action === "hang" || f.action === "disconnect") return null;

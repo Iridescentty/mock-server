@@ -7,6 +7,7 @@ import { compactJson, parseJsonText } from "../../state/format.ts";
 import {
   FIELD_TYPES,
   addField,
+  alignCustomScenes,
   blankRow,
   defaultValue,
   editTargets,
@@ -80,7 +81,7 @@ export function DataTab({
     onChange({
       ...draft,
       schema: nextSchema ?? schema,
-      scenes: draft.scenes.map((s) => (s.id === scene.id ? { ...s, ...patch } : s)),
+      scenes: alignCustomScenes(draft.scenes, scene.id, patch, nextSchema),
     });
   const setValue = (next: Json, nextSchema?: Field) => updateScene({ data: setAt(data, path, next) }, nextSchema);
 
@@ -119,12 +120,16 @@ export function DataTab({
   };
 
   const applyResult = (result: ParseJsonResponse, envelopeId: string) => {
+    const nextSchema = normalizeRoot(result.schema, result.data);
     onChange({
       ...draft,
       envelopeId,
-      schema: normalizeRoot(result.schema, result.data),
-      scenes: draft.scenes.map((s) =>
-        s.id === scene.id ? { ...s, data: result.data, page: result.page ?? s.page } : s,
+      schema: nextSchema,
+      scenes: alignCustomScenes(
+        draft.scenes,
+        scene.id,
+        { data: result.data, page: result.page ?? scene.page },
+        nextSchema,
       ),
     });
     setJsonText(null);

@@ -1,4 +1,5 @@
-import type { Field, Json, ObjectValue } from "@mock-server/shared";
+import type { EndpointScene, Field, Json, ObjectValue } from "@mock-server/shared";
+import { align } from "@mock-server/shared";
 
 export type FieldType = Field["type"];
 export const FIELD_TYPES: FieldType[] = [
@@ -226,6 +227,19 @@ export function rowsOf(value: Json | undefined): ObjectValue[] {
 
 export function blankRow(columns: Field[]): ObjectValue {
   return Object.fromEntries(columns.map((c) => [c.key, defaultValue(c.type)]));
+}
+
+export function alignCustomScenes(
+  scenes: EndpointScene[],
+  currentSceneId: string,
+  patch: Partial<EndpointScene>,
+  nextSchema?: Field,
+): EndpointScene[] {
+  return scenes.map((s) => {
+    if (s.id === currentSceneId) return { ...s, ...patch };
+    if (nextSchema && s.type === "CUSTOM_DATA") return { ...s, data: align(nextSchema, s.data) };
+    return s;
+  });
 }
 
 export function priceTone(v: Json | undefined): "up" | "down" | "" {
