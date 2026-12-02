@@ -28,17 +28,19 @@ summary: 第 1 轮对抗审查不通过（P0 1 条、P1 7 条、P2 3 条），�
 
 | ID | 级别 | 摘要 | 位置 | 根因 | 状态 |
 |----|------|------|------|------|------|
-| P0-1 | P0 | 自定义 `PAGED_CONTENT` 包壳反解析硬编码读取 `result` 抛 `TypeError`，且 `parse-json` 未校验未知 `envelopeId` | `packages/shared/src/data.ts:104-112`, `packages/server/src/admin/index.ts:136-142` | implementation | open |
-| P1-1 | P1 | 超过 `256KB` 的文本/压缩响应在抓包日志中 `preview` 被清空为空串 `""`，而非截取前 `256KB` 解压文本预览 | `packages/server/src/http-gateway/io.ts:77-106`, `packages/server/src/ndb-gateway/index.ts:80` | implementation | open |
-| P1-2 | P1 | `POST /admin-api/record/http` 与 `record/ndb` 缺少本机网关端口自环防护与 `X-Mock-Server-Hop` 头 | `packages/server/src/admin/integrations.ts:16-39`, `packages/server/src/services/recorder.ts:14-156` | implementation | open |
-| P1-3 | P1 | HTTP 网关对 `query / header / path` 参数误调点号拆分 `atPath`，导致带 `.` 的参数名或请求头恒判定缺失 | `packages/server/src/http-gateway/index.ts:181-191` | implementation | open |
-| P1-4 | P1 | NDB 网关在 `requestMode != 1` 会话下向真服补发 `cancel` 时发送裸数组而非 `"__2__"` 转义字符串 | `packages/server/src/ndb-gateway/index.ts:84-95` | implementation | open |
+| P0-1 | P0 | 自定义 `PAGED_CONTENT` 包壳反解析硬编码读取 `result` 抛 `TypeError`，且 `parse-json` 未校验未知 `envelopeId` | `packages/shared/src/data.ts:104-112`, `packages/server/src/admin/index.ts:136-142` | implementation | fixed |
+| P1-1 | P1 | 超过 `256KB` 的文本/压缩响应在抓包日志中 `preview` 被清空为空串 `""`，而非截取前 `256KB` 解压文本预览 | `packages/server/src/http-gateway/io.ts:77-106`, `packages/server/src/ndb-gateway/index.ts:80` | implementation | fixed |
+| P1-2 | P1 | `POST /admin-api/record/http` 与 `record/ndb` 缺少本机网关端口自环防护与 `X-Mock-Server-Hop` 头 | `packages/server/src/admin/integrations.ts:16-39`, `packages/server/src/services/recorder.ts:14-156` | implementation | fixed |
+| P1-3 | P1 | HTTP 网关对 `query / header / path` 参数误调点号拆分 `atPath`，导致带 `.` 的参数名或请求头恒判定缺失 | `packages/server/src/http-gateway/index.ts:181-191` | implementation | fixed |
+| P1-4 | P1 | NDB 网关在 `requestMode != 1` 会话下向真服补发 `cancel` 时发送裸数组而非 `"__2__"` 转义字符串 | `packages/server/src/ndb-gateway/index.ts:84-95` | implementation | fixed |
 | P1-5 | P1 | `HTTP_UPSTREAM_URL`、`NDB_UPSTREAM_URL`、`EOLINK_URL` 环境变量未接入初始默认配置与 `docker-compose.yml` | `packages/server/src/db/state.ts:115-134`, `docker-compose.yml:11-15`, `.env.example:1-8` | implementation | open |
 | P1-6 | P1 | `/docs/share` 只读文档页未加载自定义包壳且漏渲染接口异常场景/触发规则表与 NDB `table.query` 示例 | `packages/shared/src/admin.ts:99-104`, `packages/server/src/services/markdown-doc.ts:119-124`, `packages/web/src/components/docs/SharePage.tsx:3,21-29,149-302` | implementation | open |
 | P1-7 | P1 | HTTP 出参字段树变更在新建多场景保存及前端 `DataTab` 编辑时未同步对齐同一接口下其余 `CUSTOM_DATA` 场景 | `packages/server/src/db/state.ts:237-242`, `packages/web/src/components/http-editor/DataTab.tsx:79-134` | implementation | open |
-| P2-1 | P2 | `@mock-server/shared` 未导出 Eolink 预览/导入接口的外层 `{ items }` 响应 DTO | `packages/shared/src/admin.ts:72-88` | implementation | open |
-| P2-2 | P2 | `.gitignore` 仅忽略 `data/*.db*`，未覆盖默认 `./data/mock-server.sqlite` 所在的 `data/` 目录 | `.gitignore:7-9` | implementation | open |
+| P2-1 | P2 | `@mock-server/shared` 未导出 Eolink 预览/导入接口的外层 `{ items }` 响应 DTO | `packages/shared/src/admin.ts:72-88` | implementation | fixed |
+| P2-2 | P2 | `.gitignore` 仅忽略 `data/*.db*`，未覆盖默认 `./data/mock-server.sqlite` 所在的 `data/` 目录 | `.gitignore:7-9` | implementation | fixed |
 | P2-3 | P2 | 错误表单从延迟动作切回立即返回或断连/挂起时未顺手归零残留 `delayMs` | `packages/web/src/components/common/SceneRules.tsx:57-71,81-108` | implementation | open |
+
+上述 `fixed` 项对应修复提交 `14066e0`，待复审核销。该提交也完成了 P1-5 的服务端环境变量读取、P1-6 的分享数据契约、P1-7 的新建多场景保存对齐。这三项的 Compose 或工作台部分及 P2-3 仍待前端处理。
 
 ## AC 覆盖检查
 
