@@ -145,15 +145,44 @@ export function appendLog(list: CaptureLog[], log: CaptureLog, limit = 1000): Ca
 }
 
 export function mergeLogs(current: CaptureLog[], incoming: CaptureLog[], limit = 1000): CaptureLog[] {
-  const incomingIds = new Set(incoming.map((l) => l.id));
-  const seen = new Set<string>();
-  const combined: CaptureLog[] = [];
-  for (const log of [...current.filter((l) => !incomingIds.has(l.id)), ...incoming]) {
-    if (seen.has(log.id)) continue;
-    seen.add(log.id);
-    combined.push(log);
+  if (limit <= 0) return [];
+  const ts = (l: CaptureLog) => Date.parse(l.timestamp) || 0;
+  const dedupe = (items: CaptureLog[]) => {
+    const seen = new Set<string>();
+    const out: CaptureLog[] = [];
+    for (const item of items) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      out.push(item);
+    }
+    return out;
+  };
+
+  const serverLogs = dedupe(incoming);
+  if (!serverLogs.length) {
+    const onlyCurrent = dedupe(current);
+    onlyCurrent.sort((a, b) => ts(b) - ts(a));
+    return onlyCurrent.length > limit ? onlyCurrent.slice(0, limit) : onlyCurrent;
   }
-  combined.sort((a, b) => (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0));
+
+  const incomingIds = new Set(serverLogs.map((l) => l.id));
+  const headTs = ts(serverLogs[0]);
+  const firstOverlapIdx = current.findIndex((l) => incomingIds.has(l.id));
+
+  const inFlight: CaptureLog[] = [];
+  const trailingHistory: CaptureLog[] = [];
+  current.forEach((l, idx) => {
+    if (incomingIds.has(l.id)) return;
+    const t = ts(l);
+    if (t > headTs || (firstOverlapIdx >= 0 && idx < firstOverlapIdx && t >= headTs)) {
+      inFlight.push(l);
+    } else if (serverLogs.length < limit) {
+      trailingHistory.push(l);
+    }
+  });
+
+  const combined = dedupe([...inFlight, ...serverLogs, ...trailingHistory]);
+  combined.sort((a, b) => ts(b) - ts(a));
   return combined.length > limit ? combined.slice(0, limit) : combined;
 }
 

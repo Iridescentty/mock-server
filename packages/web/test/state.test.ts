@@ -197,6 +197,31 @@ test("mergeLogs reconciles reconnect gap newest-first with deduplication and lim
 
   const capped = mergeLogs([l4, l1], [l3, l2, l1], 3);
   assert.deepEqual(capped.map((l) => l.id), ["4", "3", "2"]);
+
+  const sameMs = "2026-12-03T01:00:05.000Z";
+  const noOverlapFull = mergeLogs(
+    [log({ id: "old-2", timestamp: sameMs }), log({ id: "old-1", timestamp: sameMs })],
+    [log({ id: "srv-4", timestamp: sameMs }), log({ id: "srv-3", timestamp: sameMs })],
+    2,
+  );
+  assert.deepEqual(noOverlapFull.map((l) => l.id), ["srv-4", "srv-3"]);
+
+  const noOverlapInFlight = mergeLogs(
+    [log({ id: "live-5", timestamp: "2026-12-03T01:00:05.001Z" }), log({ id: "old-1", timestamp: sameMs })],
+    [log({ id: "srv-4", timestamp: sameMs }), log({ id: "srv-3", timestamp: sameMs })],
+    2,
+  );
+  assert.deepEqual(noOverlapInFlight.map((l) => l.id), ["live-5", "srv-4"]);
+
+  const underLimitOrder = mergeLogs(
+    [log({ id: "live-head", timestamp: sameMs }), log({ id: "srv-2", timestamp: sameMs }), log({ id: "local-tail", timestamp: sameMs })],
+    [log({ id: "srv-3", timestamp: sameMs }), log({ id: "srv-2", timestamp: sameMs })],
+    5,
+  );
+  assert.deepEqual(underLimitOrder.map((l) => l.id), ["live-head", "srv-3", "srv-2", "local-tail"]);
+
+  const outOfOrder = mergeLogs([l1, l4], [l3, l2], 4);
+  assert.deepEqual(outOfOrder.map((l) => l.id), ["4", "3", "2", "1"]);
 });
 
 test("gatewayAddresses and gatewayPorts prefer public addresses and mapped ports", () => {
