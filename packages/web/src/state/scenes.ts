@@ -5,6 +5,7 @@ import type {
   EndpointScene,
   ErrorTemplate,
   Fault,
+  HealthResponse,
   HttpEndpoint,
   Rule,
 } from "@mock-server/shared";
@@ -143,6 +144,19 @@ export function appendLog(list: CaptureLog[], log: CaptureLog, limit = 1000): Ca
   return next.length > limit ? next.slice(0, limit) : next;
 }
 
+export function mergeLogs(current: CaptureLog[], incoming: CaptureLog[], limit = 1000): CaptureLog[] {
+  const incomingIds = new Set(incoming.map((l) => l.id));
+  const seen = new Set<string>();
+  const combined: CaptureLog[] = [];
+  for (const log of [...current.filter((l) => !incomingIds.has(l.id)), ...incoming]) {
+    if (seen.has(log.id)) continue;
+    seen.add(log.id);
+    combined.push(log);
+  }
+  combined.sort((a, b) => (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0));
+  return combined.length > limit ? combined.slice(0, limit) : combined;
+}
+
 export function isSaveShortcut(e: { key: string; metaKey: boolean; ctrlKey: boolean }) {
   return (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s";
 }
@@ -169,15 +183,49 @@ export function ndbFaultIssue(f: Fault | undefined): string | null {
   return null;
 }
 
-export function regexIssue(rules: Rule[]): string | null {
-  for (const r of rules)
-    for (const c of r.conditions)
-      if (c.operator === "regex")
-        try {
-          safeRegex(c.value ?? "");
-        } catch (e) {
-          return "正则「" + (c.value ?? "") + "」被拦截：" + (e as Error).message;
-        }
+export function conditionRegexIssue(conditions: Condition[] | undefined): string | null {
+  for (const c of conditions ?? [])
+    if (c.operator === "regex")
+      try {
+        safeRegex(c.value ?? "");
+      } catch (e) {
+        return "正则「" + (c.value ?? "") + "」被拦截：" + (e as Error).message;
+      }
   return null;
 }
 
+export function regexIssue(rules: Rule[]): string | null {
+  for (const r of rules) {
+    const issue = conditionRegexIssue(r.conditions);
+    if (issue) return issue;
+  }
+  return null;
+}
+
+export type GatewayInfo =
+  | Pick<HealthResponse, "ports" | "publicPorts" | "addresses">
+  | { http: number; ndb: number }
+  | null
+  | undefined;
+
+export function gatewayPorts(info?: GatewayInfo): { http: number; ndb: number } {
+  if (!info) return { http: 3001, ndb: 3002 };
+  if ("ports" in info) {
+    return info.publicPorts ?? { http: info.ports.http, ndb: info.ports.ndb };
+  }
+  return { http: info.http, ndb: info.ndb };
+}
+
+export function gatewayAddresses(info?: GatewayInfo, fallbackHost?: string): { http: string; ndb: string } {
+  if (info && "addresses" in info && info.addresses) {
+    return { http: info.addresses.http, ndb: info.addresses.ndb };
+  }
+  const ports = gatewayPorts(info);
+  const host =
+    fallbackHost ||
+    (typeof location === "undefined" ? "127.0.0.1" : location.hostname || "127.0.0.1");
+  return {
+    http: "http://" + host + ":" + ports.http,
+    ndb: "ws://" + host + ":" + ports.ndb,
+  };
+}

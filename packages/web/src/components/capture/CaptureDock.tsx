@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { CaptureLog, HttpEndpoint, NdbEndpoint } from "@mock-server/shared";
 import { api } from "../../api/client.ts";
 import { useStore } from "../../state/store.tsx";
-import { appendLog, captureTone } from "../../state/scenes.ts";
+import { appendLog, captureTone, gatewayPorts, mergeLogs } from "../../state/scenes.ts";
 import { compactJson, formatClock } from "../../state/format.ts";
 import { Icon } from "../common/Icon.tsx";
 import { Modal, Pill, Switch } from "../common/ui.tsx";
@@ -20,7 +20,8 @@ function previewText(text: string) {
 }
 
 export function CaptureDock() {
-  const { notify, fail, upsert, setSelection } = useStore();
+  const { notify, fail, upsert, setSelection, health } = useStore();
+  const ports = gatewayPorts(health.data);
   const [logs, setLogs] = useState<CaptureLog[]>([]);
   const [open, setOpen] = useState(true);
   const [stream, setStream] = useState<Stream>("connecting");
@@ -35,12 +36,18 @@ export function CaptureDock() {
   useEffect(() => {
     const q = includeQuiet ? "?includeQuiet=true" : "";
     let alive = true;
-    api.capture
-      .list(q)
-      .then((list) => alive && setLogs(list.slice().reverse()))
-      .catch(() => undefined);
+    const sync = () => {
+      api.capture
+        .list(q)
+        .then((list) => alive && setLogs((cur) => mergeLogs(cur, list.slice().reverse())))
+        .catch(() => undefined);
+    };
+    sync();
     const source = new EventSource("/admin-api/capture/stream" + q);
-    source.onopen = () => setStream("live");
+    source.onopen = () => {
+      setStream("live");
+      sync();
+    };
     source.onerror = () => setStream(source.readyState === EventSource.CLOSED ? "down" : "connecting");
     source.onmessage = (ev) => {
       try {
@@ -61,11 +68,12 @@ export function CaptureDock() {
     () =>
       logs.filter(
         (l) =>
+          (!l.quiet || includeQuiet) &&
           (!protocol || l.protocol === protocol) &&
           (!category || l.category === category) &&
           (!keyword || l.target.toLowerCase().includes(keyword.toLowerCase())),
       ),
-    [logs, protocol, category, keyword],
+    [logs, includeQuiet, protocol, category, keyword],
   );
 
   const clear = async () => {
@@ -95,7 +103,7 @@ export function CaptureDock() {
       <div className="row between">
         <h2 className="dock-title">
           实时联调抓包台
-          <span className="small muted mono hide-sm">(:3001 HTTP &amp; :3002 NDB)</span>
+          <span className="small muted mono hide-sm">(:{ports.http} HTTP &amp; :{ports.ndb} NDB)</span>
           {stream === "live" ? (
             <Pill tone="ok">SSE 实时流接入中</Pill>
           ) : (
@@ -176,7 +184,7 @@ export function CaptureDock() {
                       onKeyDown={(e) => e.key === "Enter" && setSelected(l)}
                     >
                       <td className="mono">{formatClock(l.timestamp)}</td>
-                      <td className="mono">{l.protocol === "HTTP" ? ":3001 HTTP" : ":3002 NDB"}</td>
+                      <td className="mono">{l.protocol === "HTTP" ? ":" + ports.http + " HTTP" : ":" + ports.ndb + " NDB"}</td>
                       <td>
                         <Pill tone={tone.tone}>
                           {tone.label} {l.scene ?? (l.category === "proxy" ? "透传" : "")}

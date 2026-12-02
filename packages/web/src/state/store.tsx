@@ -9,7 +9,7 @@ import type {
   SystemConfig,
 } from "@mock-server/shared";
 import { api } from "../api/client.ts";
-import { THEME_KEY, resolveTheme, type Theme } from "./scenes.ts";
+import { THEME_KEY, gatewayAddresses, gatewayPorts, resolveTheme, type Theme } from "./scenes.ts";
 
 export type View = "workbench" | "templates" | "eolink" | "settings";
 export type Selection =
@@ -144,13 +144,7 @@ export function useStore() {
   return v;
 }
 
-export function gatewayAddresses(ports?: { http: number; ndb: number }) {
-  const host = typeof location === "undefined" ? "127.0.0.1" : location.hostname || "127.0.0.1";
-  return {
-    http: "http://" + host + ":" + (ports?.http ?? 3001),
-    ndb: "ws://" + host + ":" + (ports?.ndb ?? 3002),
-  };
-}
+export { gatewayAddresses, gatewayPorts };
 
 export async function copyText(text: string) {
   try {

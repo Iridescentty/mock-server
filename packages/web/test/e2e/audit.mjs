@@ -219,6 +219,16 @@ try {
   }
 
   // Interactive flows at desktop width, light theme.
+  const customEnv = await fetch(base + "/admin-api/envelopes", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      name: "Payload 列表包壳",
+      mode: "MOUNT_PATH",
+      mountPath: "payload.items",
+      skeleton: { ok: true },
+    }),
+  }).then((r) => r.json());
   await viewport(1280);
   await setTheme("light");
   await navigate("/");
@@ -261,6 +271,30 @@ try {
   const reparsed = await waitFor("!!document.querySelector('input[aria-label=\"code 第 1 行\"]') && document.querySelector('input[aria-label=\"code 第 1 行\"]').value === 'AUDIT.SH' && [...document.querySelectorAll('.editor select')].find((s) => [...s.options].some((o) => o.value === 'columnar'))?.value === 'none'").catch(() => false);
   const envelope = await evaluate("[...document.querySelectorAll('.editor select')].find((s) => [...s.options].some((o) => o.value === 'columnar'))?.value");
   check("JSON → 表格反解析与包壳冲突二选一", conflictShown && reparsed && envelope === "none", { conflictShown, reparsed, envelope });
+
+  const envSelect = "[...document.querySelectorAll('.editor select')].find((s) => [...s.options].some((o) => o.value === 'columnar'))";
+  await evaluate(`window.__type(${envSelect}, ${JSON.stringify(customEnv.id)})`);
+  await evaluate(
+    `window.__type(document.querySelector('textarea[aria-label="响应 JSON"]'), JSON.stringify({ code: 0, message: 'SUCCESS', result: { symbol: '600519.SH' } }))`,
+  );
+  await evaluate("window.__click('button', '同步到表格')");
+  const customConflict = await waitFor(
+    "!!window.__q('.modal h2', '包壳冲突') && !!window.__q('.modal button', '切换为「无包壳」')",
+  ).catch(() => false);
+  if (customConflict) await evaluate("window.__click('.modal button', '切换为「无包壳」')");
+  const rootPreserved = await waitFor(
+    `(() => {
+      const sel = ${envSelect};
+      const rows = [...document.querySelectorAll('table[aria-label="对象字段"] tbody tr td:first-child')].map((td) => td.textContent.trim());
+      const jsonVal = document.querySelector('textarea[aria-label="响应 JSON"]')?.value ?? '';
+      return sel?.value === 'none' && rows.join(',') === 'code,message,result' && jsonVal.includes('"symbol": "600519.SH"');
+    })()`,
+  ).catch(() => false);
+  check(
+    "自定义 payload.items 包壳粘贴 quote4j 切换无包壳保留根结构",
+    customConflict && rootPreserved,
+    { customConflict, rootPreserved },
+  );
 
   const sceneSelect = "document.querySelector('select[aria-label=\"当前默认生效场景\"]')";
   await evaluate(`window.__type(${sceneSelect}, [...${sceneSelect}.options].find((o) => o.textContent.includes('业务通用失败')).value)`);

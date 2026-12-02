@@ -1,6 +1,5 @@
 import type { HumanTable, Json, NdbColumn, NdbData, NdbEndpoint } from "@mock-server/shared";
-
-import { ndbFaultIssue, regexIssue } from "./scenes.ts";
+import { conditionRegexIssue, ndbFaultIssue, regexIssue } from "./scenes.ts";
 
 export const NDB_TYPES: { code: string; label: string }[] = [
   { code: "t", label: "t 文本" },
@@ -131,6 +130,5 @@ export function ndbSaveIssue(e: NdbEndpoint): string | null {
       if (issue) return "场景「" + s.name + "」：" + issue;
     }
   }
-  return regexIssue(e.conditionRules);
+  return conditionRegexIssue(e.features?.params) ?? regexIssue(e.conditionRules);
 }
-

@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import type { EndpointScene, EnvelopePreset, Field, HttpEndpoint, Json, ParseJsonResponse } from "@mock-server/shared";
-import { detectEnvelope, wrap } from "@mock-server/shared";
+import type { EndpointScene, Field, HttpEndpoint, Json, ParseJsonResponse } from "@mock-server/shared";
+import { wrap } from "@mock-server/shared";
 import { api } from "../../api/client.ts";
 import { useStore, copyText } from "../../state/store.tsx";
 import { compactJson, parseJsonText } from "../../state/format.ts";
 import {
+  CONFLICT_FALLBACK_ENVELOPE_ID,
   FIELD_TYPES,
   addField,
   alignCustomScenes,
+  applyParsedResult,
   blankRow,
   defaultValue,
   editTargets,
@@ -29,7 +31,6 @@ import { Field as FormField, Modal, Notice, Pill } from "../common/ui.tsx";
 interface Conflict {
   value: Json;
   result: ParseJsonResponse;
-  detected: EnvelopePreset;
 }
 
 export function DataTab({
@@ -120,18 +121,7 @@ export function DataTab({
   };
 
   const applyResult = (result: ParseJsonResponse, envelopeId: string) => {
-    const nextSchema = normalizeRoot(result.schema, result.data);
-    onChange({
-      ...draft,
-      envelopeId,
-      schema: nextSchema,
-      scenes: alignCustomScenes(
-        draft.scenes,
-        scene.id,
-        { data: result.data, page: result.page ?? scene.page },
-        nextSchema,
-      ),
-    });
+    onChange(applyParsedResult(draft, scene.id, result, envelopeId));
     setJsonText(null);
     setPathKey("");
     if (result.outerChanged) notify("外层包壳字段与预设骨架不同，已按当前包壳预设回写", "warn");
@@ -143,7 +133,7 @@ export function DataTab({
     try {
       const result = await api.http.parseJson(parsed.value as Json, draft.envelopeId);
       if (result.conflict) {
-        setConflict({ value: parsed.value as Json, result, detected: detectEnvelope(parsed.value as Json) });
+        setConflict({ value: parsed.value as Json, result });
         return;
       }
       applyResult(result, draft.envelopeId);
@@ -151,11 +141,11 @@ export function DataTab({
       fail(e);
     }
   };
-  const resolveWithDetected = async () => {
+  const resolveToNone = async () => {
     if (!conflict) return;
     try {
-      const result = await api.http.parseJson(conflict.value, conflict.detected.id);
-      applyResult(result, conflict.detected.id);
+      const result = await api.http.parseJson(conflict.value, CONFLICT_FALLBACK_ENVELOPE_ID);
+      applyResult(result, CONFLICT_FALLBACK_ENVELOPE_ID);
     } catch (e) {
       fail(e);
     }
@@ -371,15 +361,14 @@ export function DataTab({
               <button className="btn" onClick={resolveKeep}>
                 保留「{envelope?.name}」，整段作为业务数据
               </button>
-              <button className="btn primary" onClick={resolveWithDetected}>
-                切换为「{conflict.detected.name}」并剥壳
+              <button className="btn primary" onClick={resolveToNone}>
+                切换为「无包壳」并按完整根结构解析
               </button>
             </>
           }
         >
           <p className="helper">
-            当前包壳要求在 <code className="mono">{envelope?.mountPath || "（根）"}</code> 挂载业务数据，但粘贴的 JSON 外层结构不符合。
-            检测到它更像「{conflict.detected.name}」。请二选一：
+            当前包壳要求在 <code className="mono">{envelope?.mountPath || "（根）"}</code> 挂载业务数据，但粘贴的 JSON 不包含该挂载路径。请选择处理方式：
           </p>
           <pre className="code-block" style={{ maxHeight: 200 }}>
             {compactJson(conflict.value).slice(0, 1200)}

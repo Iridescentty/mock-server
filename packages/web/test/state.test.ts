@@ -5,8 +5,11 @@ import {
   appendLog,
   captureTone,
   createScene,
+  gatewayAddresses,
+  gatewayPorts,
   isFaultActive,
   isSaveShortcut,
+  mergeLogs,
   moveItem,
   ndbFaultIssue,
   patchFault,
@@ -181,6 +184,46 @@ test("appendLog keeps newest first, dedupes and caps the buffer", () => {
   for (let i = 0; i < 5; i++) list = appendLog(list, log({ id: String(i) }), 3);
   assert.deepEqual(list.map((l) => l.id), ["4", "3", "2"]);
   assert.equal(appendLog(list, log({ id: "4" }), 3), list);
+});
+
+test("mergeLogs reconciles reconnect gap newest-first with deduplication and limit", () => {
+  const l1 = log({ id: "1", timestamp: "2026-12-03T01:00:01.000Z" });
+  const l2 = log({ id: "2", timestamp: "2026-12-03T01:00:02.000Z" });
+  const l3 = log({ id: "3", timestamp: "2026-12-03T01:00:03.000Z" });
+  const l4 = log({ id: "4", timestamp: "2026-12-03T01:00:04.000Z" });
+
+  const merged = mergeLogs([l4, l1], [l3, l2, l1]);
+  assert.deepEqual(merged.map((l) => l.id), ["4", "3", "2", "1"]);
+
+  const capped = mergeLogs([l4, l1], [l3, l2, l1], 3);
+  assert.deepEqual(capped.map((l) => l.id), ["4", "3", "2"]);
+});
+
+test("gatewayAddresses and gatewayPorts prefer public addresses and mapped ports", () => {
+  const fromAddresses = gatewayAddresses({
+    ports: { admin: 3000, http: 3001, ndb: 3002 },
+    publicPorts: { http: 13001, ndb: 13002 },
+    addresses: { http: "http://10.8.0.5:13001", ndb: "ws://10.8.0.5:13002" },
+  });
+  assert.deepEqual(fromAddresses, { http: "http://10.8.0.5:13001", ndb: "ws://10.8.0.5:13002" });
+  assert.deepEqual(
+    gatewayPorts({
+      ports: { admin: 3000, http: 3001, ndb: 3002 },
+      publicPorts: { http: 13001, ndb: 13002 },
+    }),
+    { http: 13001, ndb: 13002 },
+  );
+  assert.deepEqual(
+    gatewayAddresses(
+      {
+        ports: { admin: 3000, http: 3001, ndb: 3002 },
+        publicPorts: { http: 18081, ndb: 18082 },
+      },
+      "mock.internal",
+    ),
+    { http: "http://mock.internal:18081", ndb: "ws://mock.internal:18082" },
+  );
+  assert.deepEqual(gatewayPorts(null), { http: 3001, ndb: 3002 });
 });
 
 test("save shortcut and theme resolution", () => {

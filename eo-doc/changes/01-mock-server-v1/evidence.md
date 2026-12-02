@@ -9,7 +9,7 @@
   - `:3001`：HTTP 网关，默认上游 `https://fzquote4j.yjbtest.com`
   - `:3002`：NDB `ncloud` WebSocket 网关，默认上游 `ws://180.169.107.57:30110`
   - 数据默认写入 `./data/mock-server.sqlite`，可用 `DB_PATH` 改路径。
-- **容器部署**：执行 `docker compose up -d --build`。端口沿用 `3000/3001/3002`，支持通过宿主机环境变量透传覆盖 `HTTP_UPSTREAM_URL`、`NDB_UPSTREAM_URL`、`EOLINK_URL` 与凭证参数，数据保存在命名卷 `mock-server-data`，容器内路径为 `/app/data`。镜像自带 `HEALTHCHECK`，探测 `/admin-api/health`。
+- **容器部署**：执行 `docker compose up -d --build`。端口沿用 `3000/3001/3002`，支持通过宿主机环境变量透传覆盖 `PUBLIC_HOST`、`PUBLIC_HTTP_PORT`、`PUBLIC_NDB_PORT`、`PUBLIC_HTTP_URL`、`PUBLIC_NDB_URL`、`HTTP_UPSTREAM_URL`、`NDB_UPSTREAM_URL`、`EOLINK_URL` 与凭证参数，数据保存在命名卷 `mock-server-data`，容器内路径为 `/app/data`。镜像自带 `HEALTHCHECK`，探测 `/admin-api/health`。
 - **测试数据**：服务启动后执行 `node packages/web/test/e2e/seed.mjs http://127.0.0.1:3000`，会写入以下示例：
   - HTTP：`/block/limitList`（quote4j 包壳加条件规则），以及 `/quote/blockHot/v2/query`（分页包壳，当前激活异常场景）
   - NDB：`md.quote/day`（日 K 线加复权），以及 `getMarketSentimentInSemiFloatLayer`（`Trend` 与 `Today` 多子表）
@@ -24,19 +24,20 @@
 
 | 工作区 | 结果 |
 |--------|------|
-| `@mock-server/server` | 21/21 通过 |
-| `@mock-server/shared` | 5/5 通过 |
-| `@mock-server/web` | 30/30 通过 |
+| `@mock-server/server` | 28/28 通过 |
+| `@mock-server/shared` | 6/6 通过 |
+| `@mock-server/web` | 34/34 通过 |
 
-`@mock-server/web` 的 30 项测试覆盖：
+`@mock-server/web` 的 34 项测试覆盖：
 
 - 表格剪贴板粘贴、空尾格边界、按 Key 新建字段、删除字段与多 `CUSTOM_DATA` 场景字段结构实时同步对齐
+- 包壳冲突二选一固定支持切换为 `无包壳`（`none`）并完整保留粘贴 JSON 根节点结构
 - 必填校验时异常场景优先返回 400 的提示判定
 - 场景增删与回退、规则排序、错误表单切换非延迟动作自动归零残留 `delayMs`
 - 只读文档页自定义包壳响应示例组装、HTTP/NDB 异常场景与条件触发规则汇总、`table.query(...)` 四端调用示例与非空 `features` 匹配说明
-- NDB 复权前置校验、列类型校验、`msg_code` 校验、高风险正则拦截
-- 抓包分类与 1000 条上限、`Cmd/Ctrl+S` 快捷键、主题解析
-- API 客户端与 `docker-compose.yml` 上游环境变量透传校验
+- NDB 复权前置校验、列类型校验、`msg_code` 校验、条件规则及 `features.params` 高危正则拦截
+- 抓包分类、SSE 重连 `mergeLogs` 去重补拉与 1000 条上限、`Cmd/Ctrl+S` 快捷键、主题解析
+- 对外联调地址与映射端口（`gatewayAddresses` / `gatewayPorts`）、API 客户端与 `docker-compose.yml` 环境变量透传校验
 - 构建产物的设计 Token 审计：字体、具名色值、`tabular-nums`、无渐变、`12/8/6px` 圆角
 
 ### 无头浏览器实测（本机 Chrome 通过 CDP 驱动，脚本 `packages/web/test/e2e/audit.mjs`）
@@ -47,13 +48,13 @@
   - 没有渐变背景，也没有使用 Inter、Roboto 或 Space Grotesk。
   - 岛式面板、内卡片、按钮的圆角分别为 `12px`、`8px`、`6px`。
   - 亮色 `--paper-canvas`、`--indigo` 为 `#f6f8fb`、`#3730a3`；暗色为 `#0e121b`、`#6366f1`。
-- **交互走查**：20 项全部通过，控制台报错为 0。原始结果见 [shots/audit-report.json](shots/audit-report.json)，覆盖：
+- **交互走查**：21 项全部通过，控制台报错为 0。原始结果见 [shots/audit-report.json](shots/audit-report.json)，覆盖：
   - 顶栏复制网关地址
   - 分组筛选、检索与批量启停
   - 异常激活场景以橙红色高亮
   - 编辑表格后右侧 JSON 实时更新
   - 一键生成行情数据
-  - 粘贴 JSON 反解析为表格，并弹出包壳冲突二选一窗口
+  - 粘贴 JSON 反解析为表格，并弹出包壳冲突二选一窗口（含自定义 `payload.items` 包壳下粘贴 `quote4j` JSON 固定切换为 `无包壳` 保留完整根结构）
   - 开启必填校验后切到异常场景，提示缺参请求会优先返回 400
   - HTTP 编辑器的三个页签
   - `Ctrl+S` 保存
@@ -107,9 +108,9 @@
 
 ## 怎么验
 
-- **AC-1**：容器探测已覆盖 `:3000` 工作台与健康接口、`:3001` 同名路径隔离与 `508`、`:3002` 的 HTTP 说明接口与 `ncloud` 握手。CORS 反射、录制防自环与无子协议握手由 `packages/server/test/*.test.ts` 覆盖，21 项全部通过。
-- **AC-2 至 AC-8**：全仓 `npm test` 共 56 项全部通过，前端多自定义数据场景 `schema` 实时对齐与各功能入口均已在单测与交互走查中走通。
-- **AC-9**：复现方法：先 `npm run build && npm start`，再执行 `node packages/web/test/e2e/seed.mjs`，然后执行 `node packages/web/test/e2e/audit.mjs http://127.0.0.1:3000 <输出目录>`。脚本会打印 12 组视口/主题矩阵与 20 项交互结果，任何失败都会以非零退出码结束。
+- **AC-1**：容器探测已覆盖 `:3000` 工作台与健康接口、`:3001` 同名路径隔离与 `508`、`:3002` 的 HTTP 说明接口与 `ncloud` 握手。CORS 反射、录制防自环与无子协议握手由 `packages/server/test/*.test.ts` 覆盖，28 项全部通过。
+- **AC-2 至 AC-8**：全仓 `npm test` 共 68 项全部通过，前端多自定义数据场景 `schema` 实时对齐、包壳冲突切换 `无包壳` 保留完整根结构、SSE 重连补拉与 `features.params` 正则拦截均已在单测与交互走查中走通。
+- **AC-9**：复现方法：先 `npm run build && npm start`，再执行 `node packages/web/test/e2e/seed.mjs`，然后执行 `node packages/web/test/e2e/audit.mjs http://127.0.0.1:3000 <输出目录>`。脚本会打印 12 组视口/主题矩阵与 21 项交互结果，任何失败都会以非零退出码结束。
 - **AC-10**：执行 `docker compose up -d --build`，再执行 `curl :3000/admin-api/health`。之后执行 `docker compose down` 再执行 `up`，此前写入的数据仍在。
 - 本 change 没有人工验收项，因此不生成 `acceptance.md`。
 - 实施中有几处超出原 TODO 文件清单的补充，供审查时留意：

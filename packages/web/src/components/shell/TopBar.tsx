@@ -1,4 +1,4 @@
-import { gatewayAddresses, copyText, useStore, type View } from "../../state/store.tsx";
+import { gatewayAddresses, gatewayPorts, copyText, useStore, type View } from "../../state/store.tsx";
 import { Icon, type IconName } from "../common/Icon.tsx";
 
 const tabs: { view: View; label: string; icon: IconName }[] = [
@@ -11,7 +11,8 @@ const tabs: { view: View; label: string; icon: IconName }[] = [
 export function TopBar({ onTransfer, onMenu }: { onTransfer: () => void; onMenu: () => void }) {
   const { health, view, setView, theme, toggleTheme, notify, config } = useStore();
   const online = !!health.data;
-  const addr = gatewayAddresses(health.data?.ports);
+  const ports = gatewayPorts(health.data);
+  const addr = gatewayAddresses(health.data);
   const copy = async (label: string, text: string) => {
     await copyText(text);
     notify("已复制" + label + "地址 " + text);
@@ -32,7 +33,7 @@ export function TopBar({ onTransfer, onMenu }: { onTransfer: () => void; onMenu:
           onClick={() => copy(" HTTP 网关", addr.http)}
         >
           <span className={"dot " + (online ? "online" : "offline")} />
-          <span>:{health.data?.ports.http ?? 3001} HTTP</span>
+          <span>:{ports.http} HTTP</span>
           {health.latency !== null && <span className="hide-md">· {health.latency}ms</span>}
           <Icon name="copy" size={12} />
         </button>
@@ -42,7 +43,7 @@ export function TopBar({ onTransfer, onMenu }: { onTransfer: () => void; onMenu:
           onClick={() => copy(" NDB 网关", addr.ndb)}
         >
           <span className={"dot " + (online ? "online" : "offline")} />
-          <span>:{health.data?.ports.ndb ?? 3002} NDB</span>
+          <span>:{ports.ndb} NDB</span>
           <Icon name="copy" size={12} />
         </button>
       </div>

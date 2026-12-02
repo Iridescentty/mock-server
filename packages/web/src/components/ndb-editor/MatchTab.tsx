@@ -1,6 +1,6 @@
 import type { Condition, NdbEndpoint } from "@mock-server/shared";
 import { splitList } from "../../state/ndb.ts";
-import { OPERATORS } from "../../state/scenes.ts";
+import { OPERATORS, conditionRegexIssue } from "../../state/scenes.ts";
 import { Icon } from "../common/Icon.tsx";
 import { Field, Notice, Switch } from "../common/ui.tsx";
 
@@ -69,6 +69,7 @@ export function MatchTab({ draft, onChange }: { draft: NdbEndpoint; onChange: (e
               添加参数条件
             </button>
           </div>
+          {conditionRegexIssue(params) && <Notice tone="err">{conditionRegexIssue(params)}</Notice>}
           {params.map((p, i) => (
             <div className="cond-row" key={i}>
               <span className="mono small">param</span>

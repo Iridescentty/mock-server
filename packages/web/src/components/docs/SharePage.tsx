@@ -46,13 +46,7 @@ export function SharePage() {
     }
   }, [theme]);
 
-  const host = location.hostname || "127.0.0.1";
-  const addresses = data
-    ? {
-        http: data.addresses.http.replace("127.0.0.1", host),
-        ndb: data.addresses.ndb.replace("127.0.0.1", host),
-      }
-    : null;
+  const addresses = data?.addresses ?? null;
   const copy = async (text: string) => {
     await copyText(text);
     setCopied(text);

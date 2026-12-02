@@ -1,6 +1,6 @@
 {
   "base": "http://127.0.0.1:3000",
-  "startedAt": "2026-12-02T20:27:31.337Z",
+  "startedAt": "2026-12-02T21:21:03.537Z",
   "matrix": [
     {
       "page": "/",
@@ -429,6 +429,14 @@
       }
     },
     {
+      "name": "自定义 payload.items 包壳粘贴 quote4j 切换无包壳保留根结构",
+      "ok": true,
+      "detail": {
+        "customConflict": true,
+        "rootPreserved": true
+      }
+    },
+    {
       "name": "必填校验 + 异常场景优先 400 轻提示",
       "ok": true
     },
@@ -478,7 +486,7 @@
       "detail": {
         "detach": true,
         "detached": true,
-        "envelopes": 4
+        "envelopes": 5
       }
     },
     {

@@ -1,9 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { EndpointScene, Field } from "@mock-server/shared";
+import type { EndpointScene, EnvelopePreset, Field, HttpEndpoint, Json } from "@mock-server/shared";
+import { envelopes as builtinEnvelopes, parseEnvelope } from "@mock-server/shared";
 import {
+  CONFLICT_FALLBACK_ENVELOPE_ID,
   addField,
   alignCustomScenes,
+  applyParsedResult,
   editTargets,
   fieldAt,
   normalizeRoot,
@@ -116,4 +119,46 @@ test("alignCustomScenes synchronizes sibling CUSTOM_DATA scenes whenever schema 
   const rowOnly = alignCustomScenes(afterRemove, "s1", { data: { tradeDate: "20990101", list: [{ turnoverRate: 9.5 }] } });
   assert.deepEqual(rowOnly[0].data, { tradeDate: "20990101", list: [{ turnoverRate: 9.5 }] });
   assert.deepEqual(rowOnly[1].data, { tradeDate: "20261203", list: [{ turnoverRate: 0 }] });
+});
+
+test("envelope conflict fallback switches to none and preserves full quote4j root structure", () => {
+  const customEnvelope: EnvelopePreset = {
+    id: "payload-items",
+    name: "Payload 列表包壳",
+    mode: "MOUNT_PATH",
+    mountPath: "payload.items",
+    skeleton: { ok: true, payload: { items: [] } },
+  };
+  const pasted: Json = { code: 0, message: "SUCCESS", result: { symbol: "600519.SH" } };
+  const initialParse = parseEnvelope(customEnvelope, pasted);
+  assert.equal(initialParse.conflict, true);
+
+  const noneEnvelope = builtinEnvelopes.find((e) => e.id === CONFLICT_FALLBACK_ENVELOPE_ID)!;
+  const fallbackParse = parseEnvelope(noneEnvelope, pasted);
+  assert.equal(fallbackParse.conflict, false);
+
+  const draft: HttpEndpoint = {
+    id: "h-custom",
+    name: "自定义包壳接口",
+    groupId: "default",
+    mockEnabled: true,
+    method: "GET",
+    path: "/custom/quote",
+    validateRequired: false,
+    params: [],
+    envelopeId: customEnvelope.id,
+    schema: { key: "", type: "List<Object>", children: [{ key: "id", type: "String" }] },
+    scenes: [
+      { id: "s1", name: "默认正常回包", isDefault: true, type: "CUSTOM_DATA", data: [{ id: "1" }] },
+      { id: "s2", name: "备选数据", type: "CUSTOM_DATA", data: [{ id: "2" }] },
+    ],
+    activeSceneId: "s1",
+    conditionRules: [],
+  };
+
+  const next = applyParsedResult(draft, "s1", fallbackParse, CONFLICT_FALLBACK_ENVELOPE_ID);
+  assert.equal(next.envelopeId, "none");
+  assert.deepEqual(next.schema.children?.map((c) => c.key), ["code", "message", "result"]);
+  assert.deepEqual(next.scenes[0].data, pasted);
+  assert.deepEqual(next.scenes[1].data, { code: 0, message: "", result: { symbol: "" } });
 });

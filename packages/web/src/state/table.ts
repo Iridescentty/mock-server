@@ -1,4 +1,4 @@
-import type { EndpointScene, Field, Json, ObjectValue } from "@mock-server/shared";
+import type { EndpointScene, Field, HttpEndpoint, Json, ObjectValue, ParseJsonResponse } from "@mock-server/shared";
 import { align } from "@mock-server/shared";
 
 export type FieldType = Field["type"];
@@ -240,6 +240,29 @@ export function alignCustomScenes(
     if (nextSchema && s.type === "CUSTOM_DATA") return { ...s, data: align(nextSchema, s.data) };
     return s;
   });
+}
+
+export const CONFLICT_FALLBACK_ENVELOPE_ID = "none" as const;
+
+export function applyParsedResult(
+  draft: HttpEndpoint,
+  sceneId: string,
+  result: ParseJsonResponse,
+  envelopeId: string,
+): HttpEndpoint {
+  const nextSchema = normalizeRoot(result.schema, result.data);
+  const currentScene = draft.scenes.find((s) => s.id === sceneId);
+  return {
+    ...draft,
+    envelopeId,
+    schema: nextSchema,
+    scenes: alignCustomScenes(
+      draft.scenes,
+      sceneId,
+      { data: result.data, page: result.page ?? currentScene?.page },
+      nextSchema,
+    ),
+  };
 }
 
 export function priceTone(v: Json | undefined): "up" | "down" | "" {
