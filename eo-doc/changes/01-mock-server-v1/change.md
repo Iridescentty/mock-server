@@ -4,7 +4,7 @@ seq: 1
 title: 多协议接口设计与叠加代理联调平台一期完整实现
 summary: 落地三端口 HTTP/NDB 双协议 Mock 与透明代理网关及 Daylight IDE 可视化工作台
 brief: 双协议网关、可视化工作台、只读分享文档与 Docker 部署首轮审查与测试缺陷已全部修复合龙。启动后访问 :3000 进入工作台、:3000/docs/share 查看含自定义包壳与异常场景汇总的接口文档。验收可对照 evidence.md 查看 56 项全绿单测与亮暗三视口浏览器实测截图。
-status: implementing
+status: reviewed
 type: bootstrap
 base_commit: b0d8570
 commits: []
