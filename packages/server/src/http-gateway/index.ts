@@ -10,13 +10,14 @@ import {
 import type { Fault, Json } from "@mock-server/shared";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Store } from "../db/state.js";
-import { Captures, previewLimit } from "../capture/logs.js";
+import { Captures } from "../capture/logs.js";
 import {
   body,
   cleanHeaders,
   json,
   localTarget,
   Preview,
+  textPrefix,
   targetUrl,
   transport,
 } from "./io.js";
@@ -47,7 +48,7 @@ export function httpGateway(
         ...base,
         category,
         status,
-        preview: preview.slice(0, previewLimit),
+        ...textPrefix(preview),
         durationMs: Date.now() - started,
         ...detail,
       });
@@ -100,6 +101,8 @@ export function httpGateway(
         res.writeHead(204).end();
         return;
       }
+      const pathname = path.split("?", 1)[0];
+      if (pathname.includes("%")) decodeURI(pathname);
       const state = store.state,
         matched = matchRoute(state.httpEndpoints, method, path);
       if (!matched) {
@@ -112,8 +115,7 @@ export function httpGateway(
           fail(508, "检测到循环代理");
           return;
         }
-        const preview = new Preview(),
-          upload = new Preview();
+        const upload = new Preview(req.headers);
         const upstream = transport(url).request(
           url,
           {
@@ -130,16 +132,22 @@ export function httpGateway(
                 else res.setHeader(k, v);
               }
             res.statusCode = status;
-            response.on("data", (c) => preview.add(c));
-            response.once("error", (e) => res.destroy(e));
-            response.on("end", () => {
-              request.body = upload.text(req.headers);
-              log("proxy", status, preview.text(response.headers), {
+            const preview = new Preview(response.headers);
+            response.once("error", (e) => {
+              preview.destroy();
+              res.destroy(e);
+            });
+            res.once("close", () => preview.destroy());
+            preview.once("end", () => {
+              request.body = upload.snapshot().preview;
+              const captured = preview.snapshot();
+              log("proxy", status, captured.preview, {
+                previewTruncated: captured.previewTruncated,
                 bytes: preview.size,
                 headers: cleanHeaders(response.headers),
               });
             });
-            response.pipe(res);
+            response.pipe(preview).pipe(res);
           },
         );
         let timedOut = false;
@@ -152,8 +160,9 @@ export function httpGateway(
           else if (!res.destroyed) fail(timedOut ? 504 : 502, e.message);
         });
         res.once("close", () => upstream.destroy());
-        req.on("data", (c) => upload.add(c));
-        req.pipe(upstream);
+        upstream.once("close", () => upload.destroy());
+        req.once("error", (e) => upstream.destroy(e));
+        req.pipe(upload).pipe(upstream);
         return;
       }
       const { endpoint, params } = matched,
@@ -178,17 +187,17 @@ export function httpGateway(
         new URLSearchParams(path.split("?").slice(1).join("?")),
       );
       Object.assign(request, { query, body: parsed, params });
-      const read = (p: { source: string; key: string }) =>
-        p.source === "body"
-          ? atPath(parsed, p.key)
-          : atPath(
-              p.source === "header"
-                ? req.headers
-                : p.source === "query"
-                  ? query
-                  : params,
-              p.source === "header" ? p.key.toLowerCase() : p.key,
-            );
+      const read = (p: { source: string; key: string }) => {
+        if (p.source === "body") return atPath(parsed, p.key);
+        const source =
+          p.source === "header"
+            ? req.headers
+            : p.source === "query"
+              ? query
+              : params;
+        const key = p.source === "header" ? p.key.toLowerCase() : p.key;
+        return Object.hasOwn(source, key) ? source[key] : undefined;
+      };
       if (endpoint.validateRequired)
         for (const p of endpoint.params)
           if (p.required && missing(read({ source: p.source, key: p.name }))) {

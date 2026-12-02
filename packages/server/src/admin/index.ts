@@ -16,7 +16,7 @@ import {
   validate,
 } from "../db/state.js";
 import type { Collection } from "../db/state.js";
-import { body, json } from "../http-gateway/io.js";
+import { body, json, captureJson } from "../http-gateway/io.js";
 import { Captures } from "../capture/logs.js";
 import { documentation } from "../services/markdown-doc.js";
 import { mergeCatalog, exportCatalog } from "../services/config-sync.js";
@@ -133,14 +133,13 @@ export function admin(ctx: Context, extension?: Extension) {
         out = input.fields?.[0]?.name
           ? generateNdbRows(input.fields, input.count)
           : generateRows(input.fields, input.count);
-      else if (route === "http-endpoints/parse-json" && method === "POST")
-        out = parseEnvelope(
-          state.envelopes.find(
-            (e) => e.id === (input.envelopeId ?? "quote4j"),
-          )!,
-          input.value,
+      else if (route === "http-endpoints/parse-json" && method === "POST") {
+        const envelope = state.envelopes.find(
+          (e) => e.id === (input.envelopeId ?? "quote4j"),
         );
-      else if (route === "capture/stream" && method === "GET") {
+        requireValue(envelope, "包壳不存在");
+        out = parseEnvelope(envelope, input.value);
+      } else if (route === "capture/stream" && method === "GET") {
         captures.subscribe(res, q);
         return;
       } else if (route === "capture/logs" && method === "GET")
@@ -163,7 +162,7 @@ export function admin(ctx: Context, extension?: Extension) {
         };
         out = store.change((s) => {
           const e = createItem("httpEndpoints", {
-            ...httpDraft(path, method, JSON.parse(log.preview)),
+            ...httpDraft(path, method, captureJson(log)),
             ...input,
           });
           s.httpEndpoints.push(e);

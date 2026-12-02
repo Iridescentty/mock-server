@@ -20,8 +20,10 @@ import {
   resultTable,
   type Item,
 } from "./query.js";
-import { localTarget, json } from "../http-gateway/io.js";
-import { previewLimit } from "../capture/logs.js";
+import { localTarget, json, textPrefix } from "../http-gateway/io.js";
+export function encodeLegacySql(items: Item[]): string {
+  return JSON.stringify(items).replace(/"/g, "__2__").replace(/\\/g, "\\\\");
+}
 export function bytes(raw: RawData) {
   return Buffer.isBuffer(raw)
     ? raw
@@ -77,18 +79,20 @@ function connect(client: WebSocket, ctx: Context, ip: string) {
       status: result?.info?.msg_code ?? 0,
       category,
       durationMs: Date.now() - start,
-      preview: Buffer.byteLength(raw) <= previewLimit ? raw : "",
+      ...textPrefix(raw),
       ...detail,
     });
   }
   function drop(slot: Slot, notify: boolean) {
-    if (notify && upstream && slot.owner === "upstream")
+    if (notify && upstream && slot.owner === "upstream") {
+      const items = [{ type: "cancel", gid: slot.client.gid }];
       send(
         upstream,
-        { gid: slot.gid, sql: [{ type: "cancel", gid: slot.client.gid }] },
+        { gid: slot.gid, sql: increment ? items : encodeLegacySql(items) },
         dict,
         true,
       );
+    }
     slot.pending?.(undefined);
     slot.pending = undefined;
     slot.upstream = null;
@@ -384,9 +388,7 @@ function connect(client: WebSocket, ctx: Context, ip: string) {
         : {
             lang: packet.lang ?? "zh-cn",
             gid,
-            sql: JSON.stringify(forward)
-              .replace(/"/g, "__2__")
-              .replace(/\\/g, "\\\\"),
+            sql: encodeLegacySql(forward),
           };
       send(upstream, frame, dict, true);
     }

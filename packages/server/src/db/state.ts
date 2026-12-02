@@ -7,6 +7,7 @@ import {
   align,
   envelopes,
   inferSchema,
+  mountSegments,
   routeKey,
   safeRegex,
   wrap,
@@ -114,15 +115,18 @@ export function defaults(): DatabaseState {
     ndbEndpoints: [],
     config: {
       httpProxyEnabled: true,
-      httpUpstreamUrl: "https://fzquote4j.yjbtest.com",
+      httpUpstreamUrl:
+        process.env.HTTP_UPSTREAM_URL?.trim() ||
+        "https://fzquote4j.yjbtest.com",
       ignoreTlsErrors: true,
       httpTimeoutMs: 15000,
       ndbProxyEnabled: true,
-      ndbUpstreamUrl: "ws://180.169.107.57:30110",
+      ndbUpstreamUrl:
+        process.env.NDB_UPSTREAM_URL?.trim() || "ws://180.169.107.57:30110",
       ndbHandshakeTimeoutMs: 3000,
       ndbQueryTimeoutMs: 5000,
       simulateNdbLoginFail: false,
-      eolinkUrl: "http://172.28.60.113",
+      eolinkUrl: process.env.EOLINK_URL?.trim() || "http://172.28.60.113",
       eolinkAccessToken: process.env.EOLINK_ACCESS_TOKEN ?? "",
       eolinkSpaceId: process.env.EOLINK_SPACE_ID ?? "",
       eolinkProjects: [
@@ -177,6 +181,16 @@ export function validate(s: DatabaseState, old: DatabaseState) {
     requireUnique(s[k].map((x) => businessKey(k, x)));
     for (const x of s[k])
       requireValue(typeof x.name === "string" && x.name.trim(), "名称不能为空");
+  }
+  const priorEnvelopes = new Map(old.envelopes.map((e) => [e.id, e]));
+  for (const envelope of s.envelopes) {
+    const prior = priorEnvelopes.get(envelope.id);
+    if (
+      !prior ||
+      prior.mode !== envelope.mode ||
+      prior.mountPath !== envelope.mountPath
+    )
+      mountSegments(envelope);
   }
   for (const x of s.errorTemplates) validFault(x.protocol, x);
   for (const e of endpoints(s)) {
@@ -235,9 +249,12 @@ export function validate(s: DatabaseState, old: DatabaseState) {
     const envelope = s.envelopes.find((x) => x.id === e.envelopeId);
     requireValue(envelope, "包壳不存在");
     const prev = old.httpEndpoints.find((x) => x.id === e.id);
-    for (const scene of e.scenes.filter((x) => x.type === "CUSTOM_DATA")) {
-      if (prev && JSON.stringify(prev.schema) !== JSON.stringify(e.schema))
-        scene.data = align(e.schema, scene.data);
+    const dataScenes = e.scenes.filter((x) => x.type === "CUSTOM_DATA");
+    const alignScenes = prev
+      ? JSON.stringify(prev.schema) !== JSON.stringify(e.schema)
+      : dataScenes.length > 1;
+    for (const scene of dataScenes) {
+      if (alignScenes) scene.data = align(e.schema, scene.data);
       wrap(envelope, scene.data, scene.page, e.schema);
     }
   }

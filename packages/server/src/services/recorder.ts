@@ -8,13 +8,14 @@ import {
   readDictionary,
   type Dictionary,
 } from "../ndb-codec/frame.js";
-import { bytes, send } from "../ndb-gateway/index.js";
+import { bytes, encodeLegacySql, send } from "../ndb-gateway/index.js";
 import { parseSql } from "../ndb-gateway/query.js";
 import { decodeData, type WireTable } from "../ndb-codec/table.js";
 export async function httpTrial(
   base: string,
   input: HttpTrial,
   config: SystemConfig,
+  recording = false,
 ) {
   const url = targetUrl(base, input.path);
   const method = (input.method ?? "GET").toUpperCase(),
@@ -26,6 +27,7 @@ export async function httpTrial(
     ),
   );
   delete headers["content-length"];
+  if (recording) headers["x-mock-server-hop"] = "1";
   if (raw !== undefined && !headers["content-type"])
     headers["content-type"] = "application/json";
   return new Promise<{
@@ -134,9 +136,7 @@ export function ndbTrial(url: string, sql: string, cfg: SystemConfig) {
                 ? { gid, req: [{ ...parseSql(sql), gid: inner }] }
                 : {
                     gid,
-                    sql: JSON.stringify([item])
-                      .replace(/"/g, "__2__")
-                      .replace(/\\/g, "\\\\"),
+                    sql: encodeLegacySql([item]),
                   },
               dict,
               true,

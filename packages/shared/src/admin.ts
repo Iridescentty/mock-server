@@ -86,6 +86,12 @@ export interface EolinkImportResult {
   action: "skip" | "merge" | "overwrite" | "create";
   resets?: string[];
 }
+export interface EolinkPreviewResponse {
+  items: EolinkPreviewItem[];
+}
+export interface EolinkImportResponse {
+  items: EolinkImportResult[];
+}
 export interface ConfigImportEntry {
   kind:
     | "groups"
@@ -97,6 +103,8 @@ export interface ConfigImportEntry {
   action: "create" | "skip" | "update";
 }
 export interface ShareData {
+  envelopes: EnvelopePreset[];
+  errorTemplates: ErrorTemplate[];
   markdown: string;
   httpEndpoints: HttpEndpoint[];
   ndbEndpoints: NdbEndpoint[];

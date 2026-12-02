@@ -4,9 +4,7 @@ dist/
 build/
 
 # Runtime & SQLite data
-data/*.db
-data/*.db-shm
-data/*.db-wal
+data/
 *.log
 
 # Environment secrets

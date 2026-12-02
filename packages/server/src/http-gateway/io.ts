@@ -6,7 +6,8 @@ import type {
 import http from "node:http";
 import https from "node:https";
 import { networkInterfaces } from "node:os";
-import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib";
+import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
+import { Transform, type TransformCallback } from "node:stream";
 import { previewLimit } from "../capture/logs.js";
 export function json(res: ServerResponse, status: number, data: unknown) {
   res.statusCode = status;
@@ -74,34 +75,120 @@ export function localTarget(url: URL, ports: number[]) {
 }
 export const transport = (url: URL) =>
   url.protocol === "https:" ? https : http;
-export class Preview {
-  size = 0;
-  chunks: Buffer[] = [];
-  add(c: Buffer) {
-    this.size += c.length;
-    if (this.size <= previewLimit) this.chunks.push(c);
-    else this.chunks = [];
+interface CapturePreview {
+  preview: string;
+  previewTruncated?: boolean;
+}
+
+export function textPrefix(text: string): CapturePreview {
+  if (Buffer.byteLength(text) <= previewLimit) return { preview: text };
+  const prefix = Buffer.allocUnsafe(previewLimit);
+  const length = prefix.write(text);
+  return {
+    preview: prefix.toString("utf8", 0, length),
+    previewTruncated: true,
+  };
+}
+
+export function captureJson(log: CapturePreview) {
+  if (log.previewTruncated)
+    throw Error("抓包响应超过 256KB 已截断，请使用线上录制生成 Mock");
+  try {
+    return JSON.parse(log.preview);
+  } catch {
+    throw Error("抓包响应不是完整 JSON，无法生成 Mock");
   }
-  text(headers: IncomingHttpHeaders) {
-    if (
-      this.size > previewLimit ||
-      !/(?:text|json|xml|javascript|urlencoded)/i.test(
-        headers["content-type"] ?? "",
-      )
-    )
-      return "";
-    const raw = Buffer.concat(this.chunks);
-    const decode = {
-      gzip: gunzipSync,
-      br: brotliDecompressSync,
-      deflate: inflateSync,
-    }[String(headers["content-encoding"])];
-    try {
-      return (
-        decode ? decode(raw, { maxOutputLength: previewLimit }) : raw
-      ).toString();
-    } catch {
-      return "";
+}
+
+export class Preview extends Transform {
+  size = 0;
+  private chunks: Buffer[] = [];
+  private stored = 0;
+  private truncated = false;
+  private readonly plain: boolean;
+  private readonly decoder?: Transform;
+  private pending?: () => void;
+
+  constructor(headers: IncomingHttpHeaders) {
+    super();
+    const text = /(?:text|json|xml|javascript|urlencoded)/i.test(
+      headers["content-type"] ?? "",
+    );
+    const encoding = (headers["content-encoding"] ?? "identity")
+      .trim()
+      .toLowerCase();
+    this.plain = text && encoding === "identity";
+    if (!text) return;
+    switch (encoding) {
+      case "gzip":
+        this.decoder = createGunzip();
+        break;
+      case "br":
+        this.decoder = createBrotliDecompress();
+        break;
+      case "deflate":
+        this.decoder = createInflate();
+        break;
     }
+    if (this.decoder) {
+      this.decoder.on("data", (chunk) => this.collect(chunk));
+      this.decoder.on("error", () => {
+        this.chunks = [];
+        this.stored = 0;
+      });
+      this.decoder.once("close", () => this.pending?.());
+      this.once("close", () => this.decoder?.destroy());
+    }
+  }
+
+  private collect(chunk: Buffer) {
+    if (this.truncated) return;
+    const n = Math.min(previewLimit - this.stored, chunk.length);
+    if (n) {
+      this.chunks.push(
+        n === chunk.length ? chunk : Buffer.from(chunk.subarray(0, n)),
+      );
+      this.stored += n;
+    }
+    if (n < chunk.length) {
+      this.truncated = true;
+      this.decoder?.destroy();
+    }
+  }
+
+  override _transform(
+    chunk: Buffer,
+    _: BufferEncoding,
+    done: TransformCallback,
+  ) {
+    this.size += chunk.length;
+    if (this.plain) this.collect(chunk);
+    if (!this.decoder || this.decoder.destroyed) return done(null, chunk);
+    const forward = () => {
+      if (this.pending !== forward) return;
+      this.pending = undefined;
+      done(null, chunk);
+    };
+    this.pending = forward;
+    this.decoder.write(chunk, forward);
+  }
+
+  override _flush(done: TransformCallback) {
+    if (!this.decoder || this.decoder.destroyed) return done();
+    this.pending = () => {
+      this.pending = undefined;
+      done();
+    };
+    this.decoder.end();
+  }
+
+  snapshot(): CapturePreview {
+    const bytes = Buffer.concat(this.chunks, this.stored);
+    const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes, {
+      stream: this.truncated,
+    });
+    return this.truncated
+      ? { ...textPrefix(text), previewTruncated: true }
+      : textPrefix(text);
   }
 }

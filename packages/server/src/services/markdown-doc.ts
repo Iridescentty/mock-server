@@ -1,10 +1,10 @@
 import { wrap } from "@mock-server/shared";
-import type { DatabaseState, Field } from "@mock-server/shared";
+import type { DatabaseState, Field, ShareData } from "@mock-server/shared";
 export function documentation(
   s: DatabaseState,
   q: URLSearchParams,
   addresses: { http: string; ndb: string },
-) {
+): ShareData {
   const match = (e: { id: string; groupId: string }) =>
     (!q.get("groupId") || e.groupId === q.get("groupId")) &&
     (!q.get("endpointId") || e.id === q.get("endpointId"));
@@ -117,6 +117,8 @@ export function documentation(
     sections.push(lines.join("\n\n"));
   }
   return {
+    envelopes: s.envelopes,
+    errorTemplates: s.errorTemplates,
     markdown: ["# 接口文档", ...sections].join("\n\n"),
     httpEndpoints: s.httpEndpoints.filter(match),
     ndbEndpoints: s.ndbEndpoints.filter(match),

@@ -32,6 +32,15 @@ export const envelopes: EnvelopePreset[] = [
   },
   { id: "none", name: "无包壳", mode: "NONE", mountPath: "", skeleton: {} },
 ].map((e) => ({ ...e, builtin: true }) as EnvelopePreset);
+export function mountSegments(e: EnvelopePreset): string[] {
+  if (e.mode === "NONE") return [];
+  const parts = e.mountPath.split(".");
+  if (
+    parts.some((p) => ["__proto__", "prototype", "constructor", ""].includes(p))
+  )
+    throw Error("无效挂载路径");
+  return parts;
+}
 export function wrap(
   e: EnvelopePreset,
   data: Json,
@@ -41,11 +50,8 @@ export function wrap(
   if (e.mode === "NONE") return data;
   const result = structuredClone(e.skeleton);
   let target = result;
-  const parts = e.mountPath.split(".");
+  const parts = mountSegments(e);
   const key = parts.pop()!;
-  for (const p of [...parts, key])
-    if (["__proto__", "prototype", "constructor", ""].includes(p))
-      throw Error("无效挂载路径");
   for (const p of parts) {
     target[p] =
       Object.hasOwn(target, p) &&
@@ -103,11 +109,12 @@ export function parseEnvelope(e: EnvelopePreset, value: Json) {
       }
       if (e.mode === "PAGED_CONTENT") {
         conflict = !Array.isArray(data);
-        const meta = atPath(value, "result");
+        const parentPath = e.mountPath.split(".").slice(0, -1).join(".");
+        const meta = parentPath ? atPath(value, parentPath) : value;
         page = {
-          pageNo: meta.pageNo,
-          pageSize: meta.pageSize,
-          total: meta.total,
+          pageNo: meta?.pageNo ?? 1,
+          pageSize: meta?.pageSize ?? 20,
+          total: meta?.total ?? (Array.isArray(data) ? data.length : undefined),
         };
       }
     }
