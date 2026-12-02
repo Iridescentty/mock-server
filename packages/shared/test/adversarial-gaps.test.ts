@@ -61,9 +61,13 @@ test("route tie-breaking decodes URI segments and rejects unsafe regexes", () =>
     "(a)\\1",
     "(?=abc)abc",
     "x".repeat(257),
+    "a+a+$",
+    ".*.*x",
+    "\\w+\\d+!",
   ]) {
     assert.throws(() => safeRegex(unsafe), unsafe);
   }
   assert.ok(safeRegex("x".repeat(256)).test("x".repeat(256)));
   assert.ok(safeRegex("^(?:SH|SZ)[0-9]{6}$").test("SH600519"));
+  assert.ok(safeRegex("^[0-9]{6}\\.(?:SH|SZ|BJ)$").test("600519.SH"));
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseCell, parseClipboard, pasteMatrix } from "../src/state/table.ts";
-import { parseNdbCell, validType } from "../src/state/ndb.ts";
+import { parseNdbCell, ndbSaveIssue, validType } from "../src/state/ndb.ts";
 
 test("clipboard and cell parsers handle edge-case inputs without data loss", () => {
   assert.deepEqual(parseClipboard("a\t\tc\n1\t2\t"), [
@@ -40,4 +40,33 @@ test("docker-compose forwards upstream override environment variables", () => {
   for (const envName of ["HTTP_UPSTREAM_URL", "NDB_UPSTREAM_URL", "EOLINK_URL"]) {
     assert.ok(compose.includes(envName), "missing env passthrough: " + envName);
   }
+});
+
+test("ndbSaveIssue validates unsafe regexes inside features.params", () => {
+  const issue = ndbSaveIssue({
+    id: "n-regex",
+    name: "参数正则校验",
+    groupId: "default",
+    mockEnabled: true,
+    mode: "OPENAPI",
+    target: "QuoteFn",
+    features: {
+      params: [{ source: "param", key: "1", operator: "regex", value: "([a-z]+)+" }],
+    },
+    priority: 0,
+    returnAll: false,
+    tableMode: "SINGLE",
+    scenes: [
+      {
+        id: "d",
+        name: "默认",
+        isDefault: true,
+        type: "CUSTOM_DATA",
+        data: { fields: [{ name: "Code", type: "t" }], rows: [] } as never,
+      },
+    ],
+    activeSceneId: "d",
+    conditionRules: [],
+  });
+  assert.match(issue ?? "", /正则/);
 });

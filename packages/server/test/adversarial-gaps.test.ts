@@ -297,3 +297,246 @@ test("admin and gateway reject unknown envelope parse-json, prototype pollution 
   const badEncoding = await fetch(gateway + "/quote/%E0%A4%A");
   assert.equal(badEncoding.status, 400);
 });
+
+test("NDB resend packets forward full query items upstream in both pure proxy and mixed frames", async (t) => {
+  const { api, ports } = await fixture(t);
+  const server = http.createServer();
+  const stub = new WebSocketServer({ server });
+  const host = await listen(t, server);
+  const received: any[] = [];
+  const sample = {
+    fields: [{ name: "Code", type: "t" }],
+    rows: [{ Code: "600519.SH" }],
+  };
+
+  stub.on("connection", (ws) => {
+    ws.on("message", (raw) => {
+      const p = decodeFrame(Buffer.isBuffer(raw) ? raw : Buffer.from(raw as ArrayBuffer));
+      if (p.type === "login") {
+        ws.send(JSON.stringify({ type: "login", status: "1", requestMode: 1, gid: p.gid }));
+        return;
+      }
+      received.push(p);
+      if (Array.isArray(p.req)) {
+        ws.send(
+          JSON.stringify({
+            type: "queryResult",
+            gid: p.gid,
+            result: p.req.map((x: any) => ({ gid: x.gid, table: encodeTable(sample) })),
+          }),
+        );
+      }
+    });
+  });
+  t.after(() => {
+    for (const ws of stub.clients) ws.terminate();
+    stub.close();
+  });
+
+  await api("system-config", "PUT", { ndbUpstreamUrl: "ws://" + host });
+  await api("ndb-endpoints", "POST", {
+    name: "本地混跑",
+    mode: "OPENAPI",
+    target: "LocalFn",
+    data: sample,
+  });
+
+  const ws = new WebSocket("ws://127.0.0.1:" + ports.ndb, "ncloud");
+  t.after(() => ws.terminate());
+  await once(ws, "open");
+  const gid = { fm: "f", pg: "p", idx: "1" };
+  const s0 = { name: "q0", id: 1, idx: 0 };
+  const s1 = { name: "q1", id: 1, idx: 1 };
+
+  const ask = async (payload: unknown, dict?: any) => {
+    const next = once(ws, "message", { signal: AbortSignal.timeout(2000) });
+    ws.send(encodeFrame(payload, dict, true));
+    return decodeFrame((await next)[0] as Buffer, dict);
+  };
+
+  const loginRes = await ask({ type: "login", gid });
+  const dict = readDictionary(loginRes);
+
+  const fullQuery = { gid: s0, type: "select", table: "md.remote", field: ["Code"], keys: ["600519.SH"] };
+  await ask({ gid, req: [fullQuery] }, dict);
+  await ask({ gid, resend: 1, req: [fullQuery] }, dict);
+  assert.equal(received[1].resend, 1);
+  assert.equal(received[1].req[0].table, "md.remote");
+  assert.deepEqual(received[1].req[0].keys, ["600519.SH"]);
+
+  await ask(
+    {
+      gid,
+      resend: 1,
+      req: [fullQuery, { gid: s1, type: "openapi", openapi: "LocalFn" }],
+    },
+    dict,
+  );
+  assert.equal(received[2].resend, 1);
+  assert.equal(received[2].req[0].table, "md.remote");
+});
+
+test("HTTP proxy preserves chunked request body framing across GET and DELETE methods", async (t) => {
+  const { api, ports } = await fixture(t);
+  const received: { method: string; body: string }[] = [];
+  const upstream =
+    "http://" +
+    (await listen(
+      t,
+      http.createServer(async (req, res) => {
+        const chunks: Buffer[] = [];
+        for await (const c of req) chunks.push(c);
+        received.push({ method: req.method ?? "", body: Buffer.concat(chunks).toString() });
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ echoed: Buffer.concat(chunks).toString() }));
+      }),
+    ));
+  await api("system-config", "PUT", { httpUpstreamUrl: upstream });
+
+  for (const method of ["GET", "DELETE", "POST"]) {
+    const payload = JSON.stringify({ method, code: "600519.SH" });
+    const status = await new Promise<{ code: number; text: string }>((resolve, reject) => {
+      const req = http.request(
+        {
+          host: "127.0.0.1",
+          port: ports.http,
+          path: "/chunked-check",
+          method,
+          headers: {
+            "content-type": "application/json",
+            "transfer-encoding": "chunked",
+          },
+        },
+        async (res) => {
+          const out: Buffer[] = [];
+          for await (const c of res) out.push(c);
+          resolve({ code: res.statusCode ?? 0, text: Buffer.concat(out).toString() });
+        },
+      );
+      req.on("error", reject);
+      req.write(payload.slice(0, 8));
+      req.end(payload.slice(8));
+    });
+    assert.equal(status.code, 200, method + " chunked status");
+    assert.deepEqual(JSON.parse(status.text), { echoed: payload });
+  }
+  assert.equal(received.length, 3);
+});
+
+test("SSE capture stream delivers 180KB preview events under backpressure and replays Last-Event-ID", async (t) => {
+  const { api, admin, http: gateway } = await fixture(t);
+  const payload = JSON.stringify({
+    code: 0,
+    message: "SUCCESS",
+    result: Array.from({ length: 2400 }, (_, i) => ({ i, text: "行情快照载荷_" + String(i).padStart(6, "0") })),
+  });
+  assert.ok(Buffer.byteLength(payload) > 140_000 && Buffer.byteLength(payload) < previewLimit);
+
+  const upstream =
+    "http://" +
+    (await listen(
+      t,
+      http.createServer((_, res) => {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(payload);
+      }),
+    ));
+  await api("system-config", "PUT", { httpUpstreamUrl: upstream });
+
+  const abort = new AbortController();
+  t.after(() => abort.abort());
+  const sse = await fetch(admin + "/admin-api/capture/stream", { signal: abort.signal });
+  const reader = sse.body!.getReader();
+  const dec = new TextDecoder();
+  await reader.read();
+
+  await fetch(gateway + "/medium-180kb");
+  let buf = "";
+  while (!buf.includes("\n\n")) {
+    const step = await reader.read();
+    if (step.done) break;
+    buf += dec.decode(step.value, { stream: true });
+  }
+  assert.match(buf, /medium-180kb/);
+  const idMatch = /^id:\s*(\S+)/m.exec(buf);
+  assert.ok(idMatch, "SSE frame includes event id");
+  abort.abort();
+
+  await fetch(gateway + "/missed-while-offline");
+  const abort2 = new AbortController();
+  t.after(() => abort2.abort());
+  const sse2 = await fetch(admin + "/admin-api/capture/stream", {
+    headers: { "Last-Event-ID": idMatch![1] },
+    signal: abort2.signal,
+  });
+  const reader2 = sse2.body!.getReader();
+  let replay = "";
+  while (!replay.includes("missed-while-offline")) {
+    const step = await Promise.race([
+      reader2.read(),
+      new Promise<{ done: true; value: undefined }>((r) => setTimeout(() => r({ done: true, value: undefined }), 1000)),
+    ]);
+    if (step.done) break;
+    replay += dec.decode(step.value, { stream: true });
+  }
+  abort2.abort();
+  assert.match(replay, /missed-while-offline/);
+});
+
+test("Eolink OpenAPI with scalar result.content stays quote4j object and NDB features.params validates unsafe regex", async (t) => {
+  const { api } = await fixture(t);
+  const openapiDoc = {
+    openapi: "3.0.0",
+    paths: {
+      "/announcement/detail": {
+        get: {
+          summary: "公告正文详情",
+          responses: {
+            200: {
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      code: { type: "integer" },
+                      message: { type: "string" },
+                      result: {
+                        type: "object",
+                        properties: {
+                          title: { type: "string" },
+                          content: { type: "string" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+  const preview = await api("eolink/preview", "POST", { openapiJson: openapiDoc });
+  assert.equal(preview.items[0].envelopeId, "quote4j");
+  const imported = await api("eolink/import", "POST", { openapiJson: openapiDoc });
+  const saved = await api("http-endpoints/" + imported.items[0].id);
+  assert.equal(saved.envelopeId, "quote4j");
+  assert.deepEqual(
+    saved.schema.children.map((c: any) => c.key),
+    ["title", "content"],
+  );
+
+  await assert.rejects(
+    api("ndb-endpoints", "POST", {
+      name: "危险特征正则",
+      mode: "OPENAPI",
+      target: "QuoteFn",
+      features: {
+        params: [{ source: "param", key: "1", operator: "regex", value: "([a-z]+)+" }],
+      },
+      data: { fields: [{ name: "Code", type: "t" }], rows: [] },
+    }),
+    /正则/,
+  );
+});
