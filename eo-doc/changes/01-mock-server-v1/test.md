@@ -19,11 +19,13 @@
 | F-13 | `~180KB` 抓包预览触发 SSE 背压时连接被立即销毁丢事件，且不支持 `Last-Event-ID` 补拉 | `packages/server/test/adversarial-gaps.test.ts` | `99a4661` | verified |
 | F-14 | Eolink 含普通 `result.content: string` 的 OpenAPI 被误判为 `paged` 且 NDB `features.params` 保存漏检高危正则 | `packages/server/test/adversarial-gaps.test.ts` | `99a4661` | verified |
 | F-15 | 前端 `ndbSaveIssue` 未拦截 `features.params` 高危正则且 `DataTab` 自定义包壳粘贴 `quote4j` 需切换 `none` 保留根结构 | `packages/web/test/adversarial-gaps.test.ts` | `4a2c78e` | verified |
-| F-16 | `safeRegex` / `satisfies` 对 `>16,384` 字符合法输入硬性返回 `false` 导致 `^APPROVED:` 等常规正则失配 | `packages/shared/test/adversarial-gaps.test.ts` | — | open |
-| F-17 | HTTP 代理转发复合 `Transfer-Encoding: gzip, chunked` 请求时丢失编码链导致上游收到空体返 `400` | `packages/server/test/adversarial-gaps.test.ts` | — | open |
-| F-18 | Eolink 导入器将单字段 `{ content: [...] }` 或带字符串 `size` / 额外业务字段的对象误判为 `paged` | `packages/server/test/adversarial-gaps.test.ts` | — | open |
+| F-16 | `safeRegex` / `satisfies` 对 `>16,384` 字符合法输入硬性返回 `false` 导致 `^APPROVED:` 等常规正则失配 | `packages/shared/test/adversarial-gaps.test.ts` | `0b4de11` | fixed |
+| F-17 | HTTP 代理转发复合 `Transfer-Encoding: gzip, chunked` 请求时丢失编码链导致上游收到空体返 `400` | `packages/server/test/adversarial-gaps.test.ts` | `0b4de11` | fixed |
+| F-18 | Eolink 导入器将单字段 `{ content: [...] }` 或带字符串 `size` / 额外业务字段的对象误判为 `paged` | `packages/server/test/adversarial-gaps.test.ts` | `0b4de11` | fixed |
 | F-19 | `docker-compose.yml` 未优先读取显式传入的 `PUBLIC_HTTP_PORT / PUBLIC_NDB_PORT` | `packages/web/test/adversarial-gaps.test.ts` | — | open |
 | F-20 | `mergeLogs` 在容量上限边界被同毫秒已淘汰旧记录挤掉服务端保留记录 | `packages/web/test/adversarial-gaps.test.ts` | — | open |
+
+后端修复提交 `0b4de11` 已通过三包构建，共享层 6/6、服务端真实 H5 SDK 29/29、缺失归档回退 29/29，均无跳过。新增实测覆盖同一上游连接上的复合分块编码、导入后网关返回 `size: "XL"` 与 `label: "现货"`、旧分页数据重导入，以及 8,388,608 字节 JSON 请求体上的条件匹配。F-16 至 F-18 待独立核销。
 
 ## 缺口补缺摘要
 1. 根据 PR #1 第 2 轮独立代码终审（`GPT-6.2-Sol Extra High`）复现的 3 项残余组合边界 P1 与 2 项 P2，已在 `packages/{shared,server,web}/test/adversarial-gaps.test.ts` 补入精确红灯断言（`F-16 ~ F-20`）。

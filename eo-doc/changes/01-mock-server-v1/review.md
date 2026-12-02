@@ -37,9 +37,9 @@ summary: 纳入 PR 终审第 2 轮（GPT-6.2-Sol Extra High）检出的 3 项残
 | P1-13 | P1 | 正则安全校验未覆盖组外相邻重叠量词且漏检 NDB `features.params` 正则 | `packages/shared/src/http.ts:68-334`, `packages/server/src/db/state.ts:235-237`, `packages/web/src/state/ndb.ts:133` | implementation | verified |
 | P2-4 | P2 | Markdown 导出固定写 `127.0.0.1` 且工作台/分享页/文档未共用对外联调地址 | `packages/server/src/admin/index.ts:36-78`, `packages/web/src/state/scenes.ts:205-237` | implementation | verified |
 | P2-5 | P2 | `git diff --check` 检出三处文件末尾多余空行 | `CLAUDE.md`, `packages/web/src/state/ndb.ts`, `packages/web/src/state/scenes.ts` | implementation | verified |
-| P1-14 | P1 | HTTP 代理仅精确匹配单一 `"chunked"`，合法复合 `Transfer-Encoding: gzip, chunked` 仍丢失上游消息边界导致 `400` | `packages/server/src/http-gateway/index.ts:120-125` | implementation | open |
-| P1-15 | P1 | Eolink 导入器对仅含 `{ content: [...] }` 的单字段对象或含字符串 `size` / 额外业务字段的对象仍误判为 `paged` 丢业务字段 | `packages/server/src/services/eolink-importer.ts:246-265` | implementation | open |
-| P1-16 | P1 | Thompson NFA 正则执行器对超过 `16,384` 字符输入硬性返回 `false`，导致大请求体合法字段上 `^APPROVED:` 等常规正则静默失配 | `packages/shared/src/http.ts:82,392` | implementation | open |
+| P1-14 | P1 | HTTP 代理仅精确匹配单一 `"chunked"`，合法复合 `Transfer-Encoding: gzip, chunked` 仍丢失上游消息边界导致 `400` | `packages/server/src/http-gateway/index.ts:120-125`（修复提交 `0b4de11`） | implementation | fixed |
+| P1-15 | P1 | Eolink 导入器对仅含 `{ content: [...] }` 的单字段对象或含字符串 `size` / 额外业务字段的对象仍误判为 `paged` 丢业务字段 | `packages/server/src/services/eolink-importer.ts:246-265`（修复提交 `0b4de11`） | implementation | fixed |
+| P1-16 | P1 | Thompson NFA 正则执行器对超过 `16,384` 字符输入硬性返回 `false`，导致大请求体合法字段上 `^APPROVED:` 等常规正则静默失配 | `packages/shared/src/http.ts:82,392`（修复提交 `0b4de11`） | implementation | fixed |
 | P2-6 | P2 | `docker-compose.yml` 中 `PUBLIC_HTTP_PORT / PUBLIC_NDB_PORT` 直接读取 `HTTP/NDB_GATEWAY_PORT`，忽略用户显式传入的 `PUBLIC_*_PORT` | `docker-compose.yml:13-14` | implementation | open |
 | P2-7 | P2 | `mergeLogs` 在 `1000` 条缓冲满时若客户端残留的已淘汰旧记录与服务端保留记录同毫秒，排序会挤掉服务端保留记录 | `packages/web/src/state/scenes.ts:147-158` | implementation | open |
 
