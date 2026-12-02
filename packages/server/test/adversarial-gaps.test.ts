@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { once } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { gzipSync } from "node:zlib";
 import WebSocket, { WebSocketServer } from "ws";
 import { Store } from "../dist/db/state.js";
-import { previewLimit } from "../dist/capture/logs.js";
+import { Captures, previewLimit } from "../dist/capture/logs.js";
 import { decodeFrame, encodeFrame, readDictionary } from "../dist/ndb-codec/frame.js";
 import { encodeTable } from "../dist/ndb-codec/table.js";
 import { fixture, listen } from "./support.ts";
@@ -428,7 +428,7 @@ test("SSE capture stream delivers 180KB preview events under backpressure and re
   const payload = JSON.stringify({
     code: 0,
     message: "SUCCESS",
-    result: Array.from({ length: 2400 }, (_, i) => ({ i, text: "行情快照载荷_" + String(i).padStart(6, "0") })),
+    result: Array.from({ length: 4000 }, (_, i) => ({ i, text: "行情快照载荷_" + String(i).padStart(6, "0") })),
   });
   assert.ok(Buffer.byteLength(payload) > 140_000 && Buffer.byteLength(payload) < previewLimit);
 
@@ -539,4 +539,203 @@ test("Eolink OpenAPI with scalar result.content stays quote4j object and NDB fea
     }),
     /正则/,
   );
+});
+
+test("health, Markdown and shared documentation advertise the same public gateways", async (t) => {
+  const keys = [
+    "PUBLIC_HOST",
+    "PUBLIC_HTTP_PORT",
+    "PUBLIC_NDB_PORT",
+    "PUBLIC_HTTP_URL",
+    "PUBLIC_NDB_URL",
+  ];
+  const saved = keys.map((k) => process.env[k]);
+  for (const key of keys) delete process.env[key];
+  t.after(() =>
+    keys.forEach((key, i) => {
+      if (saved[i] === undefined) delete process.env[key];
+      else process.env[key] = saved[i];
+    }),
+  );
+  const { api, admin, ports } = await fixture(t);
+  await api("http-endpoints", "POST", { name: "公告", path: "/announcement" });
+  await api("ndb-endpoints", "POST", { name: "行情", target: "md.quote" });
+  const get = (route: string, host = "quote.example:8080") =>
+    new Promise<string>((resolve, reject) => {
+      http
+        .get(admin + "/admin-api/" + route, { headers: { host } }, (res) => {
+          const chunks: Buffer[] = [];
+          res.on("data", (chunk) => chunks.push(chunk));
+          res.on("error", reject);
+          res.on("end", () =>
+            res.statusCode === 200
+              ? resolve(Buffer.concat(chunks).toString())
+              : reject(Error("status " + res.statusCode)),
+          );
+        })
+        .on("error", reject);
+    });
+  process.env.PUBLIC_HTTP_PORT = "13001";
+  const h = JSON.parse(await get("health"));
+  assert.deepEqual(h.ports, ports);
+  assert.deepEqual(h.publicPorts, { http: 13001, ndb: ports.ndb });
+  assert.deepEqual(h.addresses, {
+    http: "http://quote.example:13001",
+    ndb: "ws://quote.example:" + ports.ndb,
+  });
+  assert.deepEqual(
+    JSON.parse(await get("docs/share-data")).addresses,
+    h.addresses,
+  );
+  const markdown = await get("docs/markdown");
+  assert.ok(
+    markdown.includes(h.addresses.http + "/announcement") &&
+      markdown.includes(h.addresses.ndb),
+  );
+  assert.equal(
+    JSON.parse(await get("health", "[::1]:8900")).addresses.http,
+    "http://[::1]:13001",
+  );
+  process.env.PUBLIC_HOST = "proxy.example";
+  process.env.PUBLIC_NDB_PORT = "13002";
+  assert.equal(
+    JSON.parse(await get("health")).addresses.ndb,
+    "ws://proxy.example:13002",
+  );
+  process.env.PUBLIC_HTTP_URL = "https://reverse.example/mock/";
+  process.env.PUBLIC_NDB_URL = "wss://reverse.example:8443/ndb";
+  const overrides = JSON.parse(await get("health"));
+  assert.deepEqual(overrides.addresses, {
+    http: "https://reverse.example/mock",
+    ndb: "wss://reverse.example:8443/ndb",
+  });
+  assert.deepEqual(overrides.publicPorts, { http: 443, ndb: 8443 });
+});
+
+test("capture streams resume filtered replay before live entries and isolate slow consumers", () => {
+  class Reply extends EventEmitter {
+    blocked = false;
+    destroyed = false;
+    ids: string[] = [];
+    writeHead() {}
+    write(text: string) {
+      const id = /^id: (.+)/.exec(text)?.[1];
+      if (id) this.ids.push(id);
+      return !this.blocked;
+    }
+    destroy() {
+      this.destroyed = true;
+      this.emit("close");
+    }
+    end() {
+      this.emit("close");
+    }
+  }
+  const captures = new Captures();
+  const record = (target = "match", preview = "") =>
+    captures.record({
+      protocol: "HTTP",
+      clientIp: "",
+      target,
+      request: {},
+      category: "mock",
+      status: 200,
+      durationMs: 0,
+      preview,
+    });
+  const first = record(),
+    expected: string[] = [];
+  for (let i = 0; i < 220; i++) {
+    const log = record(i % 3 ? "match" : "other");
+    if (log.target === "match") expected.push(log.id);
+  }
+  const q = new URLSearchParams({ afterId: first.id, keyword: "match" });
+  const slow = new Reply();
+  slow.blocked = true;
+  captures.subscribe(slow as unknown as http.ServerResponse, q);
+  const fast = new Reply();
+  captures.subscribe(
+    fast as unknown as http.ServerResponse,
+    new URLSearchParams(),
+  );
+  expected.push(record().id);
+  assert.deepEqual(slow.ids, []);
+  slow.blocked = false;
+  slow.emit("drain");
+  assert.deepEqual(slow.ids, expected);
+  slow.blocked = true;
+  for (let i = 0; i < 130; i++) record();
+  assert.equal(slow.destroyed, true);
+  assert.equal(fast.destroyed, false);
+  assert.equal(fast.ids.length, 131);
+  const byteLimited = new Reply();
+  byteLimited.blocked = true;
+  captures.subscribe(byteLimited as unknown as http.ServerResponse, new URLSearchParams());
+  const preview = "z".repeat(previewLimit);
+  for (let i = 0; i < 33; i++) record("match", preview);
+  assert.equal(byteLimited.destroyed, true);
+  assert.equal(fast.destroyed, false);
+  captures.clear();
+  const sent = record();
+  const expired = new Reply();
+  captures.subscribe(expired as unknown as http.ServerResponse, q);
+  assert.deepEqual(expired.ids, [sent.id]);
+  captures.close();
+});
+
+test("Eolink recognizes array content only in page-shaped result objects", async (t) => {
+  const { api } = await fixture(t);
+  const string = { type: "string" },
+    list = { type: "array", items: string };
+  const shapes = [
+    [{ content: list }, "paged", "Array<String>"],
+    [
+      {
+        content: { type: "array", items: { type: "integer" } },
+        totalElements: { type: "integer" },
+      },
+      "paged",
+      "Array<Number>",
+    ],
+    [
+      {
+        content: {
+          type: "array",
+          items: { type: "object", properties: { name: string } },
+        },
+        page: { type: "integer" },
+      },
+      "paged",
+      "List<Object>",
+    ],
+    [{ content: list, title: string }, "quote4j", "Object"],
+    [
+      {
+        content: { type: "object", properties: { title: string } },
+        size: { type: "integer" },
+      },
+      "quote4j",
+      "Object",
+    ],
+    [{ content: { type: "boolean" } }, "quote4j", "Object"],
+  ] as const;
+  for (const [properties, envelopeId, type] of shapes) {
+    const schema = {
+      type: "object",
+      properties: { result: { type: "object", properties } },
+    };
+    const openapiJson = {
+      openapi: "3.0.0",
+      paths: {
+        "/item": {
+          get: {
+            responses: { 200: { content: { "application/json": { schema } } } },
+          },
+        },
+      },
+    };
+    const { items } = await api("eolink/preview", "POST", { openapiJson });
+    assert.equal(items[0].envelopeId, envelopeId);
+    assert.equal(items[0].schema.type, type);
+  }
 });

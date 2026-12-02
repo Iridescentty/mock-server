@@ -116,11 +116,18 @@ export function httpGateway(
           return;
         }
         const upload = new Preview(req.headers);
+        const headers = cleanHeaders(req.headers);
+        if (
+          req.headers["content-length"] === undefined &&
+          req.headers["transfer-encoding"]?.trim().toLowerCase() === "chunked"
+        ) {
+          headers["transfer-encoding"] = "chunked";
+        }
         const upstream = transport(url).request(
           url,
           {
             method,
-            headers: { ...cleanHeaders(req.headers), "x-mock-server-hop": "1" },
+            headers: { ...headers, "x-mock-server-hop": "1" },
             rejectUnauthorized: !config.ignoreTlsErrors,
           },
           (response) => {

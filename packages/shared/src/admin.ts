@@ -20,6 +20,8 @@ export interface GatewayPorts {
 export interface HealthResponse {
   status: "ok";
   ports: GatewayPorts;
+  publicPorts?: { http: number; ndb: number };
+  addresses?: { http: string; ndb: string };
 }
 export interface ParseJsonResponse {
   data: Json;

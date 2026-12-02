@@ -354,7 +354,7 @@ function connect(client: WebSocket, ctx: Context, ip: string) {
       }
       forward.push(
         increment
-          ? diffItem(slot.upstream, item)
+          ? diffItem(packet.resend ? null : slot.upstream, item)
           : { gid: item.gid, type: "query", sql: q.canonicalSql },
       );
       slot.upstream = structuredClone(item);
@@ -384,7 +384,12 @@ function connect(client: WebSocket, ctx: Context, ip: string) {
     }
     if (forward.length && upstream) {
       const frame = increment
-        ? { lang: packet.lang ?? "zh-cn", gid, req: forward }
+        ? {
+            lang: packet.lang ?? "zh-cn",
+            gid,
+            req: forward,
+            ...(packet.resend ? { resend: 1 } : {}),
+          }
         : {
             lang: packet.lang ?? "zh-cn",
             gid,

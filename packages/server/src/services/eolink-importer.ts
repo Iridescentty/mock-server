@@ -240,8 +240,27 @@ function readPaths(doc: Obj, options: EolinkRequest) {
       const business = root.children?.find((f) => f.key === "result");
       let schema = business ?? root,
         envelopeId = business ? "quote4j" : "none";
-      if (business?.children?.some((f) => f.key === "content")) {
-        schema = business.children.find((f) => f.key === "content")!;
+      const children =
+        business?.type === "Object" ? (business.children ?? []) : [];
+      const content = children.find((f) => f.key === "content");
+      const pageKeys = [
+        "pageNo",
+        "pageSize",
+        "total",
+        "totalElements",
+        "totalPages",
+        "page",
+        "size",
+      ];
+      if (
+        content &&
+        ["List<Object>", "Array<String>", "Array<Number>"].includes(
+          content.type,
+        ) &&
+        (children.length === 1 ||
+          children.some((f) => pageKeys.includes(f.key)))
+      ) {
+        schema = content;
         envelopeId = "paged";
       }
       if (

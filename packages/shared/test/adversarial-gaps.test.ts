@@ -5,6 +5,7 @@ import {
   parseEnvelope,
   matchRoute,
   safeRegex,
+  satisfies,
 } from "../dist/index.js";
 import type { EnvelopePreset, HttpEndpoint } from "../dist/index.js";
 
@@ -70,4 +71,49 @@ test("route tie-breaking decodes URI segments and rejects unsafe regexes", () =>
   assert.ok(safeRegex("x".repeat(256)).test("x".repeat(256)));
   assert.ok(safeRegex("^(?:SH|SZ)[0-9]{6}$").test("SH600519"));
   assert.ok(safeRegex("^[0-9]{6}\\.(?:SH|SZ|BJ)$").test("600519.SH"));
+});
+
+test("bounded pattern matching honours search, assertions, classes, alternation and counts", () => {
+  const cases: [string, string[], string[]][] = [
+    ["", ["", "abc"], []],
+    ["^(?:ab|cd)e?$", ["ab", "cde"], ["abe!", "abd"]],
+    ["\\b(cat|dog)\\b", ["a dog!", "cat"], ["dogma", "tomcat"]],
+    ["^a[^\\d\\s]{2,4}z$", ["ab!z", "a中文z"], ["a4!z", "a!z", "ax yz"]],
+    [
+      "^[\\x41-\\u0043]\\D\\w\\W\\s\\S$",
+      ["B中9!\u00a0."],
+      ["D中9! .", "B19! ."],
+    ],
+    ["^\\[x\\]\\?\\+\\{2\\}$", ["[x]?+{2}"], ["x?+{2}"]],
+    ["^[\\]\\-\\\\]+$", ["]-\\", "---"], ["-x", ""]],
+    ["^.{2}$", ["🎵", "ab"], ["a\n", "\u2028b"]],
+    ["(?:xy){2,}z", ["wxyxyz?", "xyxyxyz"], ["xyz", "xyxy"]],
+    ["^ab{0,2}?c+$", ["ac", "abcc", "abbc"], ["abbbc", "abc\n"]],
+    ["^a{3}b{0}c$", ["aaac"], ["aabc", "aaabc"]],
+    ["^(x|)$", ["x", ""], ["xx"]],
+    ["^[^]*$", ["", "漢\n😀"], []],
+  ];
+  for (const [pattern, positive, negative] of cases) {
+    const matcher = safeRegex(pattern);
+    for (const value of positive)
+      assert.equal(matcher.test(value), true, pattern);
+    for (const value of negative)
+      assert.equal(matcher.test(value), false, pattern);
+  }
+  for (const pattern of [
+    "a+b?a+",
+    "(?:a+)b?([ab]+)",
+    "[^0-9]+\\w+",
+    "(?:ab{2})*",
+    "(?:a|b)?",
+    "a{9,3}",
+  ]) {
+    assert.throws(() => safeRegex(pattern), /正则/);
+  }
+  assert.equal(safeRegex("a+!b?a+").test("aa!aaa"), true);
+  assert.equal(safeRegex("^[A-Z]+\\d+$").test("SH600519"), true);
+  assert.equal(safeRegex("z").test("z".repeat(65536)), false);
+  const condition = { source: "query", key: "code", operator: "regex" } as const;
+  assert.equal(satisfies({ ...condition, value: "[0-9]+" }, "q42"), true);
+  assert.equal(satisfies({ ...condition, value: "a+a+$" }, "aaa"), false);
 });

@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import type { GatewayPorts } from "@mock-server/shared";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { resolve, extname, sep } from "node:path";
@@ -40,6 +41,57 @@ export type Extension = (
   input: any,
   ctx: Context,
 ) => Promise<unknown>;
+function publicGateways(authority: string | undefined, ports: GatewayPorts) {
+  const host = process.env.PUBLIC_HOST?.trim() || authority || "127.0.0.1";
+  requireValue(!/[\s/@?#\\]/.test(host), "联调主机名无效");
+  const hostname = new URL(
+    "http://" + (isIP(host) === 6 ? "[" + host + "]" : host),
+  ).hostname;
+  function gateway(
+    scheme: "http" | "ws",
+    override: string | undefined,
+    publicPort: string | undefined,
+    listenPort: number,
+  ) {
+    const port = publicPort?.trim() || String(listenPort);
+    if (!override?.trim())
+      requireValue(
+        /^\d+$/.test(port) && Number(port) > 0 && Number(port) <= 65535,
+        "联调端口无效",
+      );
+    const url = new URL(
+      override?.trim() || scheme + "://" + hostname + ":" + port,
+    );
+    requireValue(
+      [scheme + ":", scheme + "s:"].includes(url.protocol) &&
+        !url.username &&
+        !url.password &&
+        !url.search &&
+        !url.hash,
+      "联调地址无效",
+    );
+    return {
+      address: url.href.replace(/\/$/, ""),
+      port: Number(url.port || (url.protocol === scheme + "s:" ? 443 : 80)),
+    };
+  }
+  const http = gateway(
+    "http",
+    process.env.PUBLIC_HTTP_URL,
+    process.env.PUBLIC_HTTP_PORT,
+    ports.http,
+  );
+  const ndb = gateway(
+    "ws",
+    process.env.PUBLIC_NDB_URL,
+    process.env.PUBLIC_NDB_PORT,
+    ports.ndb,
+  );
+  return {
+    addresses: { http: http.address, ndb: ndb.address },
+    publicPorts: { http: http.port, ndb: ndb.port },
+  };
+}
 export function admin(ctx: Context, extension?: Extension) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     const { store, captures, ports } = ctx;
@@ -109,7 +161,12 @@ export function admin(ctx: Context, extension?: Extension) {
         json(res, 200, out);
         return;
       }
-      if (route === "health" && method === "GET") out = { status: "ok", ports };
+      if (route === "health" && method === "GET")
+        out = {
+          status: "ok",
+          ports,
+          ...publicGateways(req.headers.host, ports),
+        };
       else if (route === "system-config" && method === "GET")
         out = mask(state.config);
       else if (route === "system-config" && method === "PUT")
@@ -140,12 +197,12 @@ export function admin(ctx: Context, extension?: Extension) {
         requireValue(envelope, "包壳不存在");
         out = parseEnvelope(envelope, input.value);
       } else if (route === "capture/stream" && method === "GET") {
-        captures.subscribe(res, q);
+        captures.subscribe(res, q, req.headers["last-event-id"]?.toString());
         return;
       } else if (route === "capture/logs" && method === "GET")
         out = captures.logs.filter(captures.filter(q));
       else if (route === "capture/logs" && method === "DELETE") {
-        captures.logs = [];
+        captures.clear();
         out = { ok: true };
       } else if (
         resource === "capture" &&
@@ -182,10 +239,11 @@ export function admin(ctx: Context, extension?: Extension) {
         (route === "docs/markdown" || route === "docs/share-data") &&
         method === "GET"
       ) {
-        const docs = documentation(state, q, {
-          http: "http://127.0.0.1:" + ports.http,
-          ndb: "ws://127.0.0.1:" + ports.ndb,
-        });
+        const docs = documentation(
+          state,
+          q,
+          publicGateways(req.headers.host, ports).addresses,
+        );
         if (ident === "markdown") {
           res.setHeader("content-type", "text/markdown; charset=utf-8");
           res.end(docs.markdown);

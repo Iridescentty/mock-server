@@ -232,6 +232,9 @@ export function validate(s: DatabaseState, old: DatabaseState) {
     }
   }
   for (const e of s.ndbEndpoints) {
+    for (const condition of e.features?.params ?? []) {
+      if (condition.operator === "regex") safeRegex(condition.value ?? "");
+    }
     requireValue(
       ["SQL", "OPENAPI"].includes(e.mode) && e.target?.trim(),
       "需要 NDB 匹配模式和目标",
