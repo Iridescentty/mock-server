@@ -18,9 +18,9 @@
 | F-12 | HTTP 代理转发带分块请求体的 `GET / DELETE` 时丢失分块帧边界导致上游返 `400` | `packages/server/test/adversarial-gaps.test.ts` | `99a4661` | fixed |
 | F-13 | `~180KB` 抓包预览触发 SSE 背压时连接被立即销毁丢事件，且不支持 `Last-Event-ID` 补拉 | `packages/server/test/adversarial-gaps.test.ts` | `99a4661` | fixed |
 | F-14 | Eolink 含普通 `result.content: string` 的 OpenAPI 被误判为 `paged` 且 NDB `features.params` 保存漏检高危正则 | `packages/server/test/adversarial-gaps.test.ts` | `99a4661` | fixed |
-| F-15 | 前端 `ndbSaveIssue` 未拦截 `features.params` 中的高危正则（另需补 `DataTab` 自定义包壳粘贴 `quote4j` 切换 `none` 回归测试） | `packages/web/test/adversarial-gaps.test.ts` | | open |
+| F-15 | 前端 `ndbSaveIssue` 未拦截 `features.params` 中的高危正则（另需补 `DataTab` 自定义包壳粘贴 `quote4j` 切换 `none` 回归测试） | `packages/web/test/adversarial-gaps.test.ts` | `4a2c78e` | fixed |
 
-后端与共享层修复提交 `99a4661` 已通过三包构建。共享层 6/6，服务端真实 H5 SDK 与缺失归档回退各 28/28，均无跳过。SSE 用例将夹具由 2,400 行增至 4,000 行（182,931 字节），保留原断言，已验证大帧完整送达、重连按顺序补拉、慢客户端限额和订阅隔离。F-10 至 F-14 待独立核销，前端 F-15 仍待修复。
+后端/共享层修复提交 `99a4661` 与前端/容器编排修复提交 `4a2c78e` 已通过三包构建与全仓 68/68 单测（共享层 6/6、服务端 28/28、Web 34/34，零跳过），无头浏览器 12 视口矩阵与 21 项交互审计全部通过。F-10 至 F-15 待独立复验核销。
 
 ## 缺口补缺摘要
 1. 根据 PR #1 第 1 轮独立代码终审（`GPT-6.2-Sol Extra High`）发现的深层协议与流控边界，扩充 `packages/{shared,server,web}/test/adversarial-gaps.test.ts` 共新增 `5` 个永久集成/单测用例（全仓测试总数增至 `61` 项），全部精准红灯复现（`F-10 ~ F-15`）。

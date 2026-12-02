@@ -31,14 +31,14 @@ summary: 合并纳入 PR 终审第 1 轮（GPT-6.2-Sol Extra High）6 项 P1 与
 | P2-3 | P2 | 错误表单从延迟动作切回立即返回或断连/挂起时未顺手归零残留 `delayMs` | `packages/web/src/state/scenes.ts:156-162`, `packages/web/src/components/common/SceneRules.tsx:44` | implementation | verified |
 | P1-8 | P1 | NDB 全量重发（`resend: 1`）被降成仅含槽位 `gid` 的空差分帧且丢失 `resend` 标记 | `packages/server/src/ndb-gateway/index.ts:269,355,383` | implementation | fixed |
 | P1-9 | P1 | HTTP 代理剥离入站 `Transfer-Encoding` 后未恢复分块边界，导致带分块请求体的 `GET / DELETE` 在上游报 `400` | `packages/server/src/http-gateway/index.ts:119-165` | implementation | fixed |
-| P1-10 | P1 | `16KB~256KB` 正常抓包预览触发 `res.write()` 背压返回 `false` 时立即 `res.destroy()` 断流丢包，且重连无 `Last-Event-ID` 补拉 | `packages/server/src/capture/logs.ts:16-36`, `packages/web/src/components/capture/CaptureDock.tsx:35-58` | implementation | open |
+| P1-10 | P1 | `16KB~256KB` 正常抓包预览触发 `res.write()` 背压返回 `false` 时立即 `res.destroy()` 断流丢包，且重连无 `Last-Event-ID` 补拉 | `packages/server/src/capture/logs.ts:16-36`, `packages/web/src/components/capture/CaptureDock.tsx:35-58` | implementation | fixed |
 | P1-11 | P1 | Eolink 导入器将普通 `result.content: string` 业务字段误判为分页包壳 `paged`，导致导入报 `400` 失败 | `packages/server/src/services/eolink-importer.ts:243-246` | implementation | fixed |
-| P1-12 | P1 | 自定义包壳下粘贴含 `quote4j` 外壳的 JSON 时冲突弹窗第二按钮切换为 `quote4j` 剥壳，缺少 PRD 规定的「切换为『无包壳』保留完整根结构」选项 | `packages/web/src/components/http-editor/DataTab.tsx:144,373` | implementation | open |
-| P1-13 | P1 | 正则安全校验未覆盖组外相邻重叠量词且执行无确定线性上界，同时保存时漏检 NDB `features.params` 正则 | `packages/shared/src/http.ts:66-104`, `packages/server/src/db/state.ts:202-228`, `packages/web/src/state/ndb.ts:120-135` | implementation | open |
-| P2-4 | P2 | Markdown 导出固定写 `127.0.0.1` 且 Compose 映射自定义宿主机端口时工作台/分享页/文档未共用对外联调地址 | `packages/server/src/admin/index.ts:185-190`, `docker-compose.yml:7-17`, `packages/web/src/state/store.tsx:147-153` | implementation | open |
-| P2-5 | P2 | `git diff --check` 检出三处文件末尾多余空行 | `CLAUDE.md:63`, `packages/web/src/state/ndb.ts:136`, `packages/web/src/state/scenes.ts:183` | implementation | open |
+| P1-12 | P1 | 自定义包壳下粘贴含 `quote4j` 外壳的 JSON 时冲突弹窗第二按钮切换为 `quote4j` 剥壳，缺少 PRD 规定的「切换为『无包壳』保留完整根结构」选项 | `packages/web/src/components/http-editor/DataTab.tsx:144,373` | implementation | fixed |
+| P1-13 | P1 | 正则安全校验未覆盖组外相邻重叠量词且执行无确定线性上界，同时保存时漏检 NDB `features.params` 正则 | `packages/shared/src/http.ts:66-104`, `packages/server/src/db/state.ts:202-228`, `packages/web/src/state/ndb.ts:120-135` | implementation | fixed |
+| P2-4 | P2 | Markdown 导出固定写 `127.0.0.1` 且 Compose 映射自定义宿主机端口时工作台/分享页/文档未共用对外联调地址 | `packages/server/src/admin/index.ts:185-190`, `docker-compose.yml:7-17`, `packages/web/src/state/store.tsx:147-153` | implementation | fixed |
+| P2-5 | P2 | `git diff --check` 检出三处文件末尾多余空行 | `CLAUDE.md:63`, `packages/web/src/state/ndb.ts:136`, `packages/web/src/state/scenes.ts:183` | implementation | fixed |
 
-后端与共享层修复提交 `99a4661` 已修复 P1-8、P1-9 和 P1-11。P1-10 的服务端背压与补拉、P1-13 的共享正则执行器与后端校验、P2-4 的健康接口与分享地址、P2-5 的根目录空行均通过局部复验。其余前端及容器改动由原前端实施线程接续，相关条目保持 open。
+后端与共享层修复提交 `99a4661` 与前端/容器编排修复提交 `4a2c78e` 已完成 `P1-8 ~ P1-13` 与 `P2-4 ~ P2-5` 全部修复，待主控复审核销。
 
 ## AC 覆盖检查
 
