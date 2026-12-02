@@ -3,10 +3,10 @@ id: mock-server-v1
 seq: 1
 title: 多协议接口设计与叠加代理联调平台一期完整实现
 summary: 落地三端口 HTTP/NDB 双协议 Mock 与透明代理网关及 Daylight IDE 可视化工作台
-brief: ~
-status: confirmed
+brief: 已实现 HTTP 网关与管理服务，四种包壳、条件路由、抓包转录与 SQLite 持久化已实测。
+status: implementing
 type: bootstrap
-base_commit: ~
+base_commit: b0d8570
 commits: []
 issue: ~
 pr: ~
@@ -29,8 +29,8 @@ created: 2026-12-02
 ## §2 完成后我应该看到什么
 
 - [ ] AC-1 [自动] 单条启动命令拉起服务后，`3000` 端口正常返回工作台页面与 `/admin-api/health` 三端口健康状态；带凭证与自定义头的跨域前端向 `3001` 发起 `OPTIONS` 预检及业务请求时获得动态反射的合规 CORS 响应，且被 Mock 的 `/admin-api/*` 同名业务路径与 `3000` 管理端互不干扰；`3002` 对普通 HTTP `GET` 返回健康与接入说明 JSON，对 WebSocket 连接成功完成 `ncloud` 子协议（及无子协议头）握手；当上游地址被设为本机网关端口或请求带自环头时立即返回 HTTP `508 Loop Detected`。
-- [ ] AC-2 [自动] 新建 HTTP 接口并分别选用 `quote4j` 标准包壳、列式 `field+record` 包壳、分页 `content` 包壳（支持总条数自动联动与手动固定值覆盖）及无包壳时，请求 `3001` 均返回对应精确 JSON；执行行情语义造数（`1~500` 行）产出的同行价格满足涨跌停与高低价金融自洽、主力资金满足净流入等于流入减流出；修改接口级出参字段树后其余自定义数据场景自动补齐新增字段空默认值并剔除已删字段。
-- [ ] AC-3 [自动] 请求 `3001` 端口时严格遵循四级处理流水线：仅匹配启用态接口并按静态/参数模板权重唯一命中（重复创建等价归一化路由在保存时被拦截）；开启必填入参校验后，传入数字 `0`、布尔 `false`、空数组 `[]`、空对象 `{}` 均合法放行返回 `200`，而缺失/`null`/空串 `""` 或畸形 JSON 请求体立即返回对齐 `quote4j` 格式的 `400 Bad Request`；大小写不敏感的请求头与参数条件规则按序命中目标场景（含占位符替换、延迟与主动断连动作），超长或存在回溯风险的高危正则在保存时被拦截；切换默认激活场景或启停开关无需重启即时生效。
+- [x] AC-2 [自动] 新建 HTTP 接口并分别选用 `quote4j` 标准包壳、列式 `field+record` 包壳、分页 `content` 包壳（支持总条数自动联动与手动固定值覆盖）及无包壳时，请求 `3001` 均返回对应精确 JSON；执行行情语义造数（`1~500` 行）产出的同行价格满足涨跌停与高低价金融自洽、主力资金满足净流入等于流入减流出；修改接口级出参字段树后其余自定义数据场景自动补齐新增字段空默认值并剔除已删字段。
+- [x] AC-3 [自动] 请求 `3001` 端口时严格遵循四级处理流水线：仅匹配启用态接口并按静态/参数模板权重唯一命中（重复创建等价归一化路由在保存时被拦截）；开启必填入参校验后，传入数字 `0`、布尔 `false`、空数组 `[]`、空对象 `{}` 均合法放行返回 `200`，而缺失/`null`/空串 `""` 或畸形 JSON 请求体立即返回对齐 `quote4j` 格式的 `400 Bad Request`；大小写不敏感的请求头与参数条件规则按序命中目标场景（含占位符替换、延迟与主动断连动作），超长或存在回溯风险的高危正则在保存时被拦截；切换默认激活场景或启停开关无需重启即时生效。
 - [ ] AC-4 [自动] 未命中启用态 HTTP Mock 的请求自动流式透传至上游目标（支持开启「忽略上游 HTTPS 证书错误」访问自签证书环境，保留压缩流、移除上游冲突 CORS 头、原样透传 `301/302/307/308` 重定向；关闭代理总开关返 `404`、上游超时或拒绝连接返 `502/504`）；实时抓包日志（上限 `1000` 条，默认过滤静默心跳包）通过 SSE 推送请求摘要、命中分类与解压文本预览，从透传日志一键转录或执行 HTTP 线上录制可直接生成含完整字段树的本地 Mock 接口。
 - [ ] AC-5 [自动] 在 NDB 单表接口录入全类型人类可读数据（文本主键、整数与手数量纲、定点小数、年月日季日期、秒/分/毫秒时间戳、含跨午夜夜盘的交易时段、文本/整型/定点数组、缩略图）及带复权因子的日 K 表 `md.quote/day` 后，客户端连接 `3002` 查询可零报错完成双向词典压缩帧交互，解码得到的各列数值、涨跌标志位及前后复权可用状态与录入数据完全一致（主表缺首列日期或 `Open/High/Low/Close` 任一列时保存复权被拦截）；单表按请求列裁剪（未定义列补空文本列并标抓包告警）、OpenAPI 空参数跳过、按代码过滤、1-based 正向与 `-1` 尾部 `limit` 截取及保留列定义的 0 行空表均准确无越界。
 - [ ] AC-6 [自动] 同一 `3002` 客户端连接支持增量请求、结构化查询、转义查询串及批量请求帧：多子表接口可按子表名准确读取 `Trend` 与 `Today` 等关联子表；单帧含本地 Mock 与真服透传混合子查询时按原序聚合为一帧返回并准确回显各级标识（上游单槽超时返回 `-2` 错误表）；同一页面多槽位中单个槽位在「真服透传 ↔ 本地 Mock」间来回切换时无增量断层、不误伤同连接其他真服订阅且不出现真服残留推送覆盖本地数据；四级取消订阅正常释放状态；上游连接意外断开时网关立即主动关闭对应客户端连接触发重连，且单个客户端发来畸形二进制/JSON 帧仅隔离在当前会话内处理而不影响主进程。
@@ -70,8 +70,8 @@ created: 2026-12-02
 
 ### Batch 1（MVP：可独立启动的共享核心、SQLite 存储、抓包流与 HTTP 叠加代理网关 — 后端 `GPT-6.2-Astra Extra High`）
 
-- [ ] TODO-1 初始化 `npm workspaces` 单仓配置与 `@mock-server/shared` 共享核心库：定义全部实体（含 `SystemConfig.ignoreTlsErrors`）与 `/admin-api/*` 请求响应 DTO、HTTP URI 规范化与路由静态段权重裁决器、安全正则校验器（长度 `<=256` 且拒绝灾难性回溯嵌套量词）、4 种包壳正反向转换器、JSON 粘贴包壳冲突检测器、多场景字段树对齐器及金融逻辑自洽行情仿真造数器（文件：`package.json`, `tsconfig.base.json`, `.env.example`, `packages/shared/package.json`, `packages/shared/tsconfig.json`, `packages/shared/src/**`, `packages/shared/test/**`；对应 AC-2, AC-3；完成判据：`packages/shared` 构建与单测全绿，覆盖包壳四模式映射、行情价格/资金流自洽、路由裁决及高危正则拦截）
-- [ ] TODO-2 实现可独立启动验证的 HTTP 闭环服务端基座：完成 `node:sqlite`（WAL 模式）仓储与内置只读种子模板、引用完整性保护、原子内存路由快照、`1000` 条内存环形抓包缓冲与 SSE 推送流、`:3001` HTTP Mock 与透明代理网关（动态反射 CORS、`508` 防自环、`ignoreTlsErrors` 自签证书透传支持、四级判定流水线、非空边界 `400`、流式透传移除冲突 CORS 头、原样透传重定向与 `256KB` 旁路解压日志）、`:3000` 下前端静态产物托管（`packages/web/dist` / `WEB_DIST_DIR` + `/docs/share` 等非 `/admin-api/*` 路径 SPA `index.html` fallback）与 Batch 1 归属的全部 `/admin-api/*` 路由（含 `parse-json`、`mock-gen/rows`、`docs/share-data`、脱敏导入导出、Markdown 导出）及单进程启动入口 `index.ts`（文件：`packages/server/package.json`, `packages/server/tsconfig.json`, `packages/server/src/db/**`, `packages/server/src/snapshot/**`, `packages/server/src/capture/**`, `packages/server/src/http-gateway/**`, `packages/server/src/services/config-sync.ts`, `packages/server/src/services/markdown-doc.ts`, `packages/server/src/admin/**`, `packages/server/src/index.ts`, `packages/server/test/storage-and-admin.test.ts`, `packages/server/test/http-gateway.test.ts`；对应 AC-1, AC-2, AC-3, AC-4, AC-7, AC-8；完成判据：可单命令拉起 `:3000` + `:3001` 跑通静态 SPA fallback、HTTP Mock、四级流水线、自签 HTTPS/HTTP 流式代理、SSE 抓包转录、引用完整性与脱敏导入导出集成测试全绿）
+- [x] TODO-1 初始化 `npm workspaces` 单仓配置与 `@mock-server/shared` 共享核心库：定义全部实体（含 `SystemConfig.ignoreTlsErrors`）与 `/admin-api/*` 请求响应 DTO、HTTP URI 规范化与路由静态段权重裁决器、安全正则校验器（长度 `<=256` 且拒绝灾难性回溯嵌套量词）、4 种包壳正反向转换器、JSON 粘贴包壳冲突检测器、多场景字段树对齐器及金融逻辑自洽行情仿真造数器（文件：`package.json`, `tsconfig.base.json`, `.env.example`, `packages/shared/package.json`, `packages/shared/tsconfig.json`, `packages/shared/src/**`, `packages/shared/test/**`；对应 AC-2, AC-3；完成判据：`packages/shared` 构建与单测全绿，覆盖包壳四模式映射、行情价格/资金流自洽、路由裁决及高危正则拦截）
+- [x] TODO-2 实现可独立启动验证的 HTTP 闭环服务端基座：完成 `node:sqlite`（WAL 模式）仓储与内置只读种子模板、引用完整性保护、原子内存路由快照、`1000` 条内存环形抓包缓冲与 SSE 推送流、`:3001` HTTP Mock 与透明代理网关（动态反射 CORS、`508` 防自环、`ignoreTlsErrors` 自签证书透传支持、四级判定流水线、非空边界 `400`、流式透传移除冲突 CORS 头、原样透传重定向与 `256KB` 旁路解压日志）、`:3000` 下前端静态产物托管（`packages/web/dist` / `WEB_DIST_DIR` + `/docs/share` 等非 `/admin-api/*` 路径 SPA `index.html` fallback）与 Batch 1 归属的全部 `/admin-api/*` 路由（含 `parse-json`、`mock-gen/rows`、`docs/share-data`、脱敏导入导出、Markdown 导出）及单进程启动入口 `index.ts`（文件：`packages/server/package.json`, `packages/server/tsconfig.json`, `packages/server/src/db/**`, `packages/server/src/snapshot/**`, `packages/server/src/capture/**`, `packages/server/src/http-gateway/**`, `packages/server/src/services/config-sync.ts`, `packages/server/src/services/markdown-doc.ts`, `packages/server/src/admin/**`, `packages/server/src/index.ts`, `packages/server/test/storage-and-admin.test.ts`, `packages/server/test/http-gateway.test.ts`；对应 AC-1, AC-2, AC-3, AC-4, AC-7, AC-8；完成判据：可单命令拉起 `:3000` + `:3001` 跑通静态 SPA fallback、HTTP Mock、四级流水线、自签 HTTPS/HTTP 流式代理、SSE 抓包转录、引用完整性与脱敏导入导出集成测试全绿）
 
 ### Batch 2（NDB `ncloud` 四端协议网关、Eolink `apikit-mcp` 导入与录制试调 — 后端 `GPT-6.2-Astra Extra High`）
 

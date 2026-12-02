@@ -1,0 +1,20 @@
+{
+  "name": "mock-server",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "npm run build --workspace @mock-server/shared && npm run build --workspace @mock-server/server",
+    "test": "npm run build && npm test --workspaces --if-present",
+    "start": "node --env-file-if-exists=.env packages/server/dist/index.js"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "24.10.1"
+  }
+}
