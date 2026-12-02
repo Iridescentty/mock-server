@@ -1,0 +1,20 @@
+{
+  "project_name": "mock-server",
+  "mode": "local",
+  "project_root": "/Users/chenxinghui/ndb/mock-server/.eo-project",
+  "doc_root": "eo-doc",
+  "kanban_path": null,
+  "sync": {
+    "github": {
+      "enabled": true,
+      "issue": false,
+      "pr": "auto"
+    },
+    "obsidian": {
+      "enabled": false
+    }
+  },
+  "state": {
+    "enabled": false
+  }
+}
