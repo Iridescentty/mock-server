@@ -1,7 +1,12 @@
+import type { GatewayPorts } from "@mock-server/shared";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { resolve, extname, sep } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { generateRows, parseEnvelope } from "@mock-server/shared";
+import {
+  generateRows,
+  generateNdbRows,
+  parseEnvelope,
+} from "@mock-server/shared";
 import {
   Store,
   createItem,
@@ -26,7 +31,7 @@ const routes: Record<string, Collection> = {
 export interface Context {
   store: Store;
   captures: Captures;
-  ports: { admin: number; http: number; ndb: number };
+  ports: GatewayPorts;
   webDist: string;
 }
 export type Extension = (
@@ -125,7 +130,9 @@ export function admin(ctx: Context, extension?: Extension) {
           return mask(s.config);
         });
       else if (route === "mock-gen/rows" && method === "POST")
-        out = generateRows(input.fields, input.count);
+        out = input.fields?.[0]?.name
+          ? generateNdbRows(input.fields, input.count)
+          : generateRows(input.fields, input.count);
       else if (route === "http-endpoints/parse-json" && method === "POST")
         out = parseEnvelope(
           state.envelopes.find(

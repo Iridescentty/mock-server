@@ -1,3 +1,6 @@
+import { integrations } from "./admin/integrations.js";
+
+import { ndbGateway } from "./ndb-gateway/index.js";
 import http from "node:http";
 import { once } from "node:events";
 import { resolve } from "node:path";
@@ -26,17 +29,21 @@ export async function start(options: Options = {}) {
       fileURLToPath(new URL("../../web/dist", import.meta.url)),
   );
   const ctx = { store, captures, ports, webDist },
+    ndb = ndbGateway(ctx),
     servers = {
-      admin: http.createServer(admin(ctx)),
+      ndb: ndb.server,
+      admin: http.createServer(admin(ctx, integrations)),
       http: http.createServer(
         httpGateway(store, captures, () => Object.values(ports)),
       ),
     };
   const requested = {
+    ndb: options.ndbPort ?? Number(process.env.NDB_GATEWAY_PORT ?? 3002),
     admin: options.adminPort ?? Number(process.env.ADMIN_PORT ?? 3000),
     http: options.httpPort ?? Number(process.env.HTTP_GATEWAY_PORT ?? 3001),
   };
   const close = async () => {
+    ndb.close();
     captures.close();
     await Promise.all(
       Object.values(servers).map(async (s) => {

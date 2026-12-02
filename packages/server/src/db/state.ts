@@ -1,3 +1,4 @@
+import { wireData } from "../ndb-codec/table.js";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -215,6 +216,15 @@ export function validate(s: DatabaseState, old: DatabaseState) {
       if (scene.type === "INLINE_ERROR")
         validFault(protocol, scene.inlineError ?? {});
     }
+  }
+  for (const e of s.ndbEndpoints) {
+    requireValue(
+      ["SQL", "OPENAPI"].includes(e.mode) && e.target?.trim(),
+      "需要 NDB 匹配模式和目标",
+    );
+    requireValue(["SINGLE", "MULTI"].includes(e.tableMode), "无效表组织形态");
+    for (const scene of e.scenes)
+      if (scene.type === "CUSTOM_DATA") wireData(e.tableMode, scene.data);
   }
   for (const e of s.httpEndpoints) {
     requireValue(

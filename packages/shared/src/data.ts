@@ -1,5 +1,6 @@
 import type {
   EnvelopePreset,
+  NdbColumn,
   Field,
   Json,
   ObjectValue,
@@ -289,5 +290,39 @@ export function generateRows(fields: Field[], count = 5): ObjectValue[] {
         return [f.key, f.type === "String" ? String(v) : v];
       }),
     );
+  });
+}
+
+export function generateNdbRows(fields: NdbColumn[], count = 5): ObjectValue[] {
+  const scalars: Field[] = fields.map((f) => ({
+    key: f.name,
+    type: f.type === "t" ? "String" : "Number",
+  }));
+  return generateRows(scalars, count).map((row, i) => {
+    const price = Number(row.Last ?? row.Close ?? 10 + i);
+    for (const f of fields) {
+      const type = f.type.replace(/!$/, "");
+      if (type === "dy") row[f.name] = 2026;
+      else if (["dd", "de", "dq", "dm"].includes(type))
+        row[f.name] = "20261202";
+      else if (["ts", "tm", "tms", "th"].includes(type))
+        row[f.name] =
+          type === "th"
+            ? Date.UTC(2026, 11, 2, 1, 30) + i * 60000
+            : "2026-12-02 09:30:00";
+      else if (type === "ti")
+        row[f.name] = [
+          ["09:30", "11:30"],
+          ["13:00", "15:00"],
+        ];
+      else if (type === "ta") row[f.name] = [String(row.Code ?? "600000.SH")];
+      else if (type.startsWith("vi")) row[f.name] = [100 + i, 200 + i];
+      else if (type.startsWith("vx")) row[f.name] = [price, price + 0.02];
+      else if (type.startsWith("g"))
+        row[f.name] = { type: 0, capacity: 2, values: [price, price + 0.02] };
+      else if (type !== "t" && typeof row[f.name] !== "number")
+        row[f.name] = i + 1;
+    }
+    return row;
   });
 }

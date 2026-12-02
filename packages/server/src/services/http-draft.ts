@@ -1,6 +1,10 @@
 import { detectEnvelope, parseEnvelope } from "@mock-server/shared";
-import type { Json } from "@mock-server/shared";
-export function httpDraft(path: string, method: string, value: Json) {
+import type { Json, HttpDraft } from "@mock-server/shared";
+export function httpDraft(
+  path: string,
+  method: string,
+  value: Json,
+): HttpDraft {
   const envelope = detectEnvelope(value),
     { data, schema, page } = parseEnvelope(envelope, value);
   return {

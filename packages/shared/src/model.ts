@@ -167,7 +167,7 @@ export interface ParseJsonRequest {
   envelopeId: string;
 }
 export interface GenerateRowsRequest {
-  fields: Field[];
+  fields: Field[] | NdbColumn[];
   count?: number;
 }
 export interface ToggleRequest {
@@ -181,7 +181,7 @@ export interface ImportConfigRequest {
   strategy: "incremental" | "overwrite";
 }
 export interface EolinkRequest {
-  openapiJson?: ObjectValue;
+  openapiJson?: ObjectValue | string;
   projectId?: string;
   branchName?: string;
   keyword?: string;
