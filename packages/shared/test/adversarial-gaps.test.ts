@@ -112,8 +112,11 @@ test("bounded pattern matching honours search, assertions, classes, alternation 
   }
   assert.equal(safeRegex("a+!b?a+").test("aa!aaa"), true);
   assert.equal(safeRegex("^[A-Z]+\\d+$").test("SH600519"), true);
-  assert.equal(safeRegex("z").test("z".repeat(65536)), false);
+  assert.equal(safeRegex("z").test("z".repeat(65536)), true);
+  assert.equal(safeRegex("^APPROVED:").test("APPROVED:" + "x".repeat(20000)), true);
+  assert.equal(safeRegex("^APPROVED:").test("REJECTED:" + "x".repeat(100000)), false);
   const condition = { source: "query", key: "code", operator: "regex" } as const;
   assert.equal(satisfies({ ...condition, value: "[0-9]+" }, "q42"), true);
+  assert.equal(satisfies({ ...condition, value: "^APPROVED:" }, "APPROVED:" + "y".repeat(20000)), true);
   assert.equal(satisfies({ ...condition, value: "a+a+$" }, "aaa"), false);
 });

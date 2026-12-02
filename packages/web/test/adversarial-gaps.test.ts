@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseCell, parseClipboard, pasteMatrix } from "../src/state/table.ts";
 import { parseNdbCell, ndbSaveIssue, validType } from "../src/state/ndb.ts";
+import { mergeLogs } from "../src/state/scenes.ts";
+import type { CaptureLog } from "@mock-server/shared";
 
 test("clipboard and cell parsers handle edge-case inputs without data loss", () => {
   assert.deepEqual(parseClipboard("a\t\tc\n1\t2\t"), [
@@ -35,11 +37,41 @@ test("clipboard and cell parsers handle edge-case inputs without data loss", () 
   assert.deepEqual(parseNdbCell("vx4", "[10.12,10.25]"), [10.12, 10.25]);
 });
 
-test("docker-compose forwards upstream override environment variables", () => {
+test("docker-compose forwards upstream override environment variables and honors explicit PUBLIC_*_PORT", () => {
   const compose = readFileSync(resolve(import.meta.dirname, "../../../docker-compose.yml"), "utf8");
   for (const envName of ["HTTP_UPSTREAM_URL", "NDB_UPSTREAM_URL", "EOLINK_URL"]) {
     assert.ok(compose.includes(envName), "missing env passthrough: " + envName);
   }
+  assert.match(compose, /PUBLIC_HTTP_PORT:\s*\$\{PUBLIC_HTTP_PORT:-\$\{HTTP_GATEWAY_PORT:-3001\}\}/);
+  assert.match(compose, /PUBLIC_NDB_PORT:\s*\$\{PUBLIC_NDB_PORT:-\$\{NDB_GATEWAY_PORT:-3002\}\}/);
+});
+
+test("mergeLogs retains full server snapshot at limit boundary even when evicted entries share the same millisecond", () => {
+  const mk = (id: string, ts: string): CaptureLog => ({
+    id,
+    timestamp: ts,
+    protocol: "HTTP",
+    clientIp: "127.0.0.1",
+    target: "/" + id,
+    request: {},
+    category: "mock",
+    status: 200,
+    durationMs: 1,
+    preview: "",
+  });
+  const sameMs = "2026-12-03T05:00:00.100Z";
+  const current = [mk("keep-3", sameMs), mk("evicted-2", sameMs), mk("evicted-1", sameMs)];
+  const incoming = [mk("keep-5", sameMs), mk("keep-4", sameMs), mk("keep-3", sameMs)];
+  const merged = mergeLogs(current, incoming, 3);
+  assert.deepEqual(
+    merged.map((l) => l.id),
+    ["keep-5", "keep-4", "keep-3"],
+  );
+  const withInFlightHead = mergeLogs([mk("inflight-6", "2026-12-03T05:00:00.101Z"), ...current], incoming, 3);
+  assert.deepEqual(
+    withInFlightHead.map((l) => l.id),
+    ["inflight-6", "keep-5", "keep-4"],
+  );
 });
 
 test("ndbSaveIssue validates unsafe regexes inside features.params", () => {

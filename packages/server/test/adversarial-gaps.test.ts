@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { EventEmitter, once } from "node:events";
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import WebSocket, { WebSocketServer } from "ws";
 import { Store } from "../dist/db/state.js";
 import { Captures, previewLimit } from "../dist/capture/logs.js";
@@ -421,6 +421,50 @@ test("HTTP proxy preserves chunked request body framing across GET and DELETE me
     assert.deepEqual(JSON.parse(status.text), { echoed: payload });
   }
   assert.equal(received.length, 3);
+
+  const gzPayload = gzipSync(Buffer.from(JSON.stringify({ mode: "gzip-chunked", code: "000001.SZ" })));
+  const compoundUpstream =
+    "http://" +
+    (await listen(
+      t,
+      http.createServer(async (req, res) => {
+        const chunks: Buffer[] = [];
+        for await (const c of req) chunks.push(c);
+        const raw = Buffer.concat(chunks);
+        if (!raw.length || !req.headers["transfer-encoding"]?.toLowerCase().includes("gzip")) {
+          res.writeHead(400, { "content-type": "application/json" });
+          res.end(JSON.stringify({ error: "missing compressed chunked body" }));
+          return;
+        }
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(gunzipSync(raw));
+      }),
+    ));
+  await api("system-config", "PUT", { httpUpstreamUrl: compoundUpstream });
+  const compoundRes = await new Promise<{ code: number; text: string }>((resolve, reject) => {
+    const req = http.request(
+      {
+        host: "127.0.0.1",
+        port: ports.http,
+        path: "/gzip-chunked-check",
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "transfer-encoding": "gzip, chunked",
+        },
+      },
+      async (res) => {
+        const out: Buffer[] = [];
+        for await (const c of res) out.push(c);
+        resolve({ code: res.statusCode ?? 0, text: Buffer.concat(out).toString() });
+      },
+    );
+    req.on("error", reject);
+    req.write(gzPayload.subarray(0, 12));
+    req.end(gzPayload.subarray(12));
+  });
+  assert.equal(compoundRes.code, 200);
+  assert.deepEqual(JSON.parse(compoundRes.text), { mode: "gzip-chunked", code: "000001.SZ" });
 });
 
 test("SSE capture stream delivers 180KB preview events under backpressure and replays Last-Event-ID", async (t) => {
@@ -688,7 +732,17 @@ test("Eolink recognizes array content only in page-shaped result objects", async
   const string = { type: "string" },
     list = { type: "array", items: string };
   const shapes = [
-    [{ content: list }, "paged", "Array<String>"],
+    [{ content: list }, "quote4j", "Object"],
+    [{ content: list, size: string, label: string }, "quote4j", "Object"],
+    [
+      {
+        content: list,
+        total: { type: "integer" },
+        extraLabel: string,
+      },
+      "quote4j",
+      "Object",
+    ],
     [
       {
         content: { type: "array", items: { type: "integer" } },
@@ -704,6 +758,7 @@ test("Eolink recognizes array content only in page-shaped result objects", async
           items: { type: "object", properties: { name: string } },
         },
         page: { type: "integer" },
+        size: { type: "integer" },
       },
       "paged",
       "List<Object>",

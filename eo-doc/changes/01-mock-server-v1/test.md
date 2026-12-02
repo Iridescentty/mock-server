@@ -1,5 +1,5 @@
 # 多协议接口设计与叠加代理联调平台一期完整实现 测试报告
-> 日期：2026-12-03 ｜ 基线：`e42ac70` ｜ 结论：通过（全仓 `68/68` 测试通过，累计 15 项缺陷单全部 `verified`）
+> 日期：2026-12-03 ｜ 基线：`0f43dbb` ｜ 结论：不通过（残余组合边界失败 5 项 `F-16 ~ F-20`，前序 15 项已 `verified`）
 
 ## 未决清单
 | 项 | 失败现象 | 位置 | 修复 commit | 状态 |
@@ -15,11 +15,16 @@
 | F-9 | `docker-compose.yml` 未透传上游覆盖环境变量 | `packages/web/test/adversarial-gaps.test.ts` | `b28df59` | verified |
 | F-10 | `safeRegex` 未拦截组外相邻重叠重复量词（`a+a+$`、`.*.*x`、`\w+\d+!`） | `packages/shared/test/adversarial-gaps.test.ts` | `99a4661` | verified |
 | F-11 | NDB 已订阅槽位收到 `resend: 1` 后发往上游的请求退化为空差分且丢失 `resend: 1` | `packages/server/test/adversarial-gaps.test.ts` | `99a4661` | verified |
-| F-12 | HTTP 代理转发带分块请求体的 `GET / DELETE` 时丢失分块帧边界导致上游返 `400` | `packages/server/test/adversarial-gaps.test.ts` | `99a4661` | verified |
+| F-12 | HTTP 代理转发带单一 `chunked` 请求体的 `GET / DELETE` 时丢失分块帧边界 | `packages/server/test/adversarial-gaps.test.ts` | `99a4661` | verified |
 | F-13 | `~180KB` 抓包预览触发 SSE 背压时连接被立即销毁丢事件，且不支持 `Last-Event-ID` 补拉 | `packages/server/test/adversarial-gaps.test.ts` | `99a4661` | verified |
 | F-14 | Eolink 含普通 `result.content: string` 的 OpenAPI 被误判为 `paged` 且 NDB `features.params` 保存漏检高危正则 | `packages/server/test/adversarial-gaps.test.ts` | `99a4661` | verified |
 | F-15 | 前端 `ndbSaveIssue` 未拦截 `features.params` 高危正则且 `DataTab` 自定义包壳粘贴 `quote4j` 需切换 `none` 保留根结构 | `packages/web/test/adversarial-gaps.test.ts` | `4a2c78e` | verified |
+| F-16 | `safeRegex` / `satisfies` 对 `>16,384` 字符合法输入硬性返回 `false` 导致 `^APPROVED:` 等常规正则失配 | `packages/shared/test/adversarial-gaps.test.ts` | — | open |
+| F-17 | HTTP 代理转发复合 `Transfer-Encoding: gzip, chunked` 请求时丢失编码链导致上游收到空体返 `400` | `packages/server/test/adversarial-gaps.test.ts` | — | open |
+| F-18 | Eolink 导入器将单字段 `{ content: [...] }` 或带字符串 `size` / 额外业务字段的对象误判为 `paged` | `packages/server/test/adversarial-gaps.test.ts` | — | open |
+| F-19 | `docker-compose.yml` 未优先读取显式传入的 `PUBLIC_HTTP_PORT / PUBLIC_NDB_PORT` | `packages/web/test/adversarial-gaps.test.ts` | — | open |
+| F-20 | `mergeLogs` 在容量上限边界被同毫秒已淘汰旧记录挤掉服务端保留记录 | `packages/web/test/adversarial-gaps.test.ts` | — | open |
 
 ## 缺口补缺摘要
-1. 两轮独立审计与 PR 首轮终审累计沉淀永久回归测试至 `packages/{shared,server,web}/test/adversarial-gaps.test.ts`，全仓自动化用例达 `68/68`（`@mock-server/shared` `6/6`、`@mock-server/server` `28/28`、`@mock-server/web` `34/34`，零跳过）。
-2. 双路径实测 `@mock-server/server`（加载真实厂商 `NDBCLIAPI.js` 归档及 `NDBCLIAPI_H5_ARCHIVE=/nonexistent/archive.tar.bz2` 缺失归档回退路径）各 `28/28` 通过；`docker compose config --quiet` 与生产镜像 `docker build` + 三端口容器运行及 `PUBLIC_HTTP_PORT / PUBLIC_NDB_PORT` 对外地址联动验证全部通过。
+1. 根据 PR #1 第 2 轮独立代码终审（`GPT-6.2-Sol Extra High`）复现的 3 项残余组合边界 P1 与 2 项 P2，已在 `packages/{shared,server,web}/test/adversarial-gaps.test.ts` 补入精确红灯断言（`F-16 ~ F-20`）。
+2. 按用户授权，串行派回原前后端实施子线程收敛修复，经主控全量回归核销后追加 1 轮 `GPT-6.2-Sol Extra High` 增量核销并归档合入 `main`。
