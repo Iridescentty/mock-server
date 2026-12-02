@@ -14,6 +14,7 @@ import { Captures } from "../capture/logs.js";
 import {
   body,
   cleanHeaders,
+  codingList,
   json,
   localTarget,
   Preview,
@@ -115,14 +116,21 @@ export function httpGateway(
           fail(508, "检测到循环代理");
           return;
         }
-        const upload = new Preview(req.headers);
         const headers = cleanHeaders(req.headers);
-        if (
-          req.headers["content-length"] === undefined &&
-          req.headers["transfer-encoding"]?.trim().toLowerCase() === "chunked"
-        ) {
-          headers["transfer-encoding"] = "chunked";
+        if (req.headers["transfer-encoding"] !== undefined) {
+          const codings = codingList(req.headers["transfer-encoding"]);
+          if (
+            req.headers["content-length"] !== undefined ||
+            codings.at(-1) !== "chunked" ||
+            codings.indexOf("chunked") !== codings.length - 1
+          ) {
+            res.setHeader("connection", "close");
+            fail(400, "请求体传输编码无效");
+            return;
+          }
+          headers["transfer-encoding"] = codings.join(", ");
         }
+        const upload = new Preview(req.headers);
         const upstream = transport(url).request(
           url,
           {

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { EventEmitter, once } from "node:events";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { deflateSync, inflateSync, gunzipSync, gzipSync } from "node:zlib";
 import WebSocket, { WebSocketServer } from "ws";
 import { Store } from "../dist/db/state.js";
 import { Captures, previewLimit } from "../dist/capture/logs.js";
@@ -422,7 +422,10 @@ test("HTTP proxy preserves chunked request body framing across GET and DELETE me
   }
   assert.equal(received.length, 3);
 
-  const gzPayload = gzipSync(Buffer.from(JSON.stringify({ mode: "gzip-chunked", code: "000001.SZ" })));
+  const gzPayload = gzipSync(
+    Buffer.from(JSON.stringify({ mode: "gzip-chunked", code: "000001.SZ" })),
+  );
+  const upstreamPeers = new Set<number | undefined>();
   const compoundUpstream =
     "http://" +
     (await listen(
@@ -431,40 +434,83 @@ test("HTTP proxy preserves chunked request body framing across GET and DELETE me
         const chunks: Buffer[] = [];
         for await (const c of req) chunks.push(c);
         const raw = Buffer.concat(chunks);
-        if (!raw.length || !req.headers["transfer-encoding"]?.toLowerCase().includes("gzip")) {
+        upstreamPeers.add(req.socket.remotePort);
+        const encoding = req.headers["transfer-encoding"];
+        if (
+          !raw.length ||
+          !["gzip, chunked", "deflate, chunked"].includes(encoding ?? "")
+        ) {
           res.writeHead(400, { "content-type": "application/json" });
           res.end(JSON.stringify({ error: "missing compressed chunked body" }));
           return;
         }
         res.writeHead(200, { "content-type": "application/json" });
-        res.end(gunzipSync(raw));
+        const content =
+          encoding === "gzip, chunked" ? gunzipSync(raw) : inflateSync(raw);
+        res.end(
+          req.headers["content-encoding"] === "gzip"
+            ? gunzipSync(content)
+            : content,
+        );
       }),
     ));
   await api("system-config", "PUT", { httpUpstreamUrl: compoundUpstream });
-  const compoundRes = await new Promise<{ code: number; text: string }>((resolve, reject) => {
-    const req = http.request(
-      {
-        host: "127.0.0.1",
-        port: ports.http,
-        path: "/gzip-chunked-check",
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "transfer-encoding": "gzip, chunked",
-        },
+  const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+  t.after(() => agent.destroy());
+  const sendCompound = async (
+    encoding: string,
+    payload: Buffer,
+    contentEncoding = "identity",
+  ) => {
+    const req = http.request({
+      host: "127.0.0.1",
+      port: ports.http,
+      agent,
+      path: "/compound-check",
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "transfer-encoding": encoding,
+        "content-encoding": contentEncoding,
       },
-      async (res) => {
-        const out: Buffer[] = [];
-        for await (const c of res) out.push(c);
-        resolve({ code: res.statusCode ?? 0, text: Buffer.concat(out).toString() });
-      },
-    );
-    req.on("error", reject);
-    req.write(gzPayload.subarray(0, 12));
-    req.end(gzPayload.subarray(12));
-  });
+    });
+    const response = once(req, "response");
+    req.write(payload.subarray(0, 12));
+    req.end(payload.subarray(12));
+    const [res] = await response;
+    const out: Buffer[] = [];
+    for await (const chunk of res) out.push(chunk);
+    return { code: res.statusCode, text: Buffer.concat(out).toString() };
+  };
+  const compoundRes = await sendCompound("gzip, chunked", gzPayload);
   assert.equal(compoundRes.code, 200);
-  assert.deepEqual(JSON.parse(compoundRes.text), { mode: "gzip-chunked", code: "000001.SZ" });
+  assert.deepEqual(JSON.parse(compoundRes.text), {
+    mode: "gzip-chunked",
+    code: "000001.SZ",
+  });
+  const nextJson = JSON.stringify({ mode: "deflate-chunked", name: "行情" });
+  const nextRes = await sendCompound(
+    "DeFlAtE,  chunked",
+    deflateSync(nextJson),
+  );
+  assert.equal(nextRes.code, 200);
+  assert.equal(nextRes.text, nextJson);
+  const stacked = await sendCompound(
+    "deflate, chunked",
+    deflateSync(gzipSync(nextJson)),
+    "gzip",
+  );
+  assert.equal(stacked.code, 200);
+  assert.equal(stacked.text, nextJson);
+  assert.equal(upstreamPeers.size, 1);
+  const logs = await api("capture/logs");
+  const transfers = logs.filter(
+    (log: any) => log.target === "POST /compound-check",
+  );
+  assert.deepEqual(
+    transfers.map((log: any) => log.request.body),
+    [compoundRes.text, nextJson, ""],
+  );
 });
 
 test("SSE capture stream delivers 180KB preview events under backpressure and replays Last-Event-ID", async (t) => {
@@ -763,6 +809,28 @@ test("Eolink recognizes array content only in page-shaped result objects", async
       "paged",
       "List<Object>",
     ],
+    [
+      {
+        content: list,
+        total: { type: "integer" },
+        number: { type: "integer" },
+        numberOfElements: { type: "integer" },
+        hasNext: { type: "boolean" },
+        first: { type: "boolean" },
+      },
+      "paged",
+      "Array<String>",
+    ],
+    [
+      { content: list, number: { type: "integer" }, last: { type: "boolean" } },
+      "quote4j",
+      "Object",
+    ],
+    [
+      { content: list, totalPages: { type: "integer" }, first: string },
+      "quote4j",
+      "Object",
+    ],
     [{ content: list, title: string }, "quote4j", "Object"],
     [
       {
@@ -793,4 +861,58 @@ test("Eolink recognizes array content only in page-shaped result objects", async
     assert.equal(items[0].envelopeId, envelopeId);
     assert.equal(items[0].schema.type, type);
   }
+});
+
+test("Eolink business content keeps size and label on import and preserves saved rows on reimport", async (t) => {
+  const { api, http: gateway } = await fixture(t);
+  const schema = {
+    type: "object",
+    properties: {
+      result: {
+        type: "object",
+        properties: {
+          content: { type: "array", items: { type: "string" } },
+          size: { type: "string" },
+          label: { type: "string" },
+        },
+      },
+    },
+  };
+  const openapiJson = {
+    openapi: "3.0.0",
+    paths: {
+      "/inventory": {
+        get: {
+          responses: { 200: { content: { "application/json": { schema } } } },
+        },
+      },
+    },
+  };
+  const imported = await api("eolink/import", "POST", { openapiJson });
+  const route = "http-endpoints/" + imported.items[0].id;
+  const endpoint = await api(route);
+  const fetchResult = async () => {
+    const res = await fetch(gateway + "/inventory");
+    assert.equal(res.status, 200);
+    return (await res.json()).result;
+  };
+  assert.deepEqual(await fetchResult(), { content: [], size: "", label: "" });
+  const values = { content: ["A", "B"], size: "XL", label: "现货" };
+  await api(route, "PUT", {
+    scenes: [{ ...endpoint.scenes[0], data: values }],
+  });
+  await api("eolink/import", "POST", { openapiJson });
+  assert.deepEqual(await fetchResult(), values);
+
+  await api(route, "PUT", {
+    envelopeId: "paged",
+    schema: { key: "", type: "Array<String>" },
+    scenes: [{ ...endpoint.scenes[0], data: values.content }],
+  });
+  await api("eolink/import", "POST", { openapiJson });
+  assert.deepEqual(await fetchResult(), {
+    content: values.content,
+    size: "",
+    label: "",
+  });
 });

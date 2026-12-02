@@ -3,11 +3,13 @@ import {
   envelopes,
   generateRows,
   routeKey,
+  wrap,
   parseEnvelope,
 } from "@mock-server/shared";
 import type {
   EolinkRequest,
   Field,
+  ObjectValue,
   Param,
   SystemConfig,
 } from "@mock-server/shared";
@@ -172,6 +174,30 @@ function field(
           : "String",
   };
 }
+const corePageNumbers = new Set([
+  "pageNo",
+  "pageSize",
+  "total",
+  "totalElements",
+  "totalPages",
+  "page",
+  "size",
+]);
+const pageNumbers = new Set([...corePageNumbers, "number", "numberOfElements"]);
+const pageFlags = new Set(["first", "last", "empty", "hasNext", "hasPrevious"]);
+const listTypes = new Set<Field["type"]>([
+  "List<Object>",
+  "Array<String>",
+  "Array<Number>",
+]);
+
+function isPageMetadata(field: Field) {
+  return (
+    (field.type === "Number" && pageNumbers.has(field.key)) ||
+    (field.type === "Boolean" && pageFlags.has(field.key))
+  );
+}
+
 function readPaths(doc: Obj, options: EolinkRequest) {
   requireValue(
     doc?.paths && typeof doc.paths === "object",
@@ -243,27 +269,20 @@ function readPaths(doc: Obj, options: EolinkRequest) {
       const children =
         business?.type === "Object" ? (business.children ?? []) : [];
       const content = children.find((f) => f.key === "content");
-      const pageKeys = [
-        "pageNo",
-        "pageSize",
-        "total",
-        "totalElements",
-        "totalPages",
-        "page",
-        "size",
-      ];
       if (
         content &&
-        ["List<Object>", "Array<String>", "Array<Number>"].includes(
-          content.type,
+        listTypes.has(content.type) &&
+        children.length > 1 &&
+        children.some(
+          (f) => f.type === "Number" && corePageNumbers.has(f.key),
         ) &&
-        (children.length === 1 ||
-          children.some((f) => pageKeys.includes(f.key)))
+        children.every((f) => f === content || isPageMetadata(f))
       ) {
         schema = content;
         envelopeId = "paged";
       }
       if (
+        !content &&
         business?.children?.some((f) => f.key === "record") &&
         business.children.some((f) => f.key === "field")
       ) {
@@ -341,7 +360,32 @@ export async function eolink(
           existing.envelopeId === "columnar"
         )
           item.schema = existing.schema;
-        compare(existing.schema, item.schema, "$");
+        let priorSchema = existing.schema;
+        if (
+          existing.source &&
+          existing.envelopeId === "paged" &&
+          item.envelopeId === "quote4j" &&
+          item.schema.type === "Object" &&
+          item.schema.children?.some(
+            (f) => f.key === "content" && listTypes.has(f.type),
+          )
+        ) {
+          const preset = envelopes.find((e) => e.id === "paged")!;
+          for (const scene of existing.scenes) {
+            if (scene.type === "CUSTOM_DATA") {
+              scene.data = (
+                wrap(preset, scene.data, scene.page) as ObjectValue
+              ).result;
+            }
+          }
+          existing.envelopeId = item.envelopeId;
+          priorSchema = {
+            key: "",
+            type: "Object",
+            children: [{ ...existing.schema, key: "content" }],
+          };
+        }
+        compare(priorSchema, item.schema, "$");
         Object.assign(existing, {
           params: item.params,
           schema: item.schema,

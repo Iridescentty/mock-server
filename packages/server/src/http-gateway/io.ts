@@ -8,6 +8,7 @@ import https from "node:https";
 import { networkInterfaces } from "node:os";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { Transform, type TransformCallback } from "node:stream";
+import { maxHttpBodyBytes } from "@mock-server/shared";
 import { previewLimit } from "../capture/logs.js";
 export function json(res: ServerResponse, status: number, data: unknown) {
   res.statusCode = status;
@@ -15,7 +16,7 @@ export function json(res: ServerResponse, status: number, data: unknown) {
     res.setHeader("content-type", "application/json; charset=utf-8");
   res.end(JSON.stringify(data));
 }
-export async function body(req: IncomingMessage, limit = 8 * 1024 * 1024) {
+export async function body(req: IncomingMessage, limit = maxHttpBodyBytes) {
   let size = 0;
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
@@ -24,6 +25,12 @@ export async function body(req: IncomingMessage, limit = 8 * 1024 * 1024) {
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
+}
+export function codingList(header: string | undefined): string[] {
+  return (header ?? "")
+    .split(",")
+    .map((coding) => coding.trim().toLowerCase())
+    .filter(Boolean);
 }
 export function cleanHeaders(headers: IncomingHttpHeaders) {
   const skip = new Set([
@@ -114,12 +121,16 @@ export class Preview extends Transform {
     const text = /(?:text|json|xml|javascript|urlencoded)/i.test(
       headers["content-type"] ?? "",
     );
-    const encoding = (headers["content-encoding"] ?? "identity")
-      .trim()
-      .toLowerCase();
-    this.plain = text && encoding === "identity";
-    if (!text) return;
-    switch (encoding) {
+    const transfer = codingList(headers["transfer-encoding"]);
+    // IncomingMessage has already removed the final chunk framing.
+    if (transfer.at(-1) === "chunked") transfer.pop();
+    const encodings = [
+      ...codingList(headers["content-encoding"]),
+      ...transfer,
+    ].filter((coding) => coding !== "identity");
+    this.plain = text && encodings.length === 0;
+    if (!text || encodings.length !== 1) return;
+    switch (encodings[0]) {
       case "gzip":
         this.decoder = createGunzip();
         break;

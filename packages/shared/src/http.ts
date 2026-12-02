@@ -79,7 +79,7 @@ const space: Ranges = [
   [65279, 65279],
 ];
 const maxRegexStates = 1024;
-const maxRegexInput = 16 * 1024;
+export const maxHttpBodyBytes = 8 * 1024 * 1024;
 function regexError(reason: string): never {
   throw Error("正则表达式" + reason);
 }
@@ -387,9 +387,11 @@ function compileRegex(root: Pattern) {
     }
   }
   const start = compile(root, 0);
+  const entry = states[start];
+  const anchored = entry.kind === "assert" && entry.test === "begin";
   return Object.freeze({
     test(raw: string): boolean {
-      if (raw.length > maxRegexInput) return false;
+      if (raw.length > maxHttpBodyBytes) return false;
       const visited = new Uint32Array(states.length);
       let work: number[] = [],
         following: number[] = [];
@@ -397,7 +399,7 @@ function compileRegex(root: Pattern) {
         const code = raw.charCodeAt(pos),
           generation = pos + 1;
         // All search starts share one epsilon closure per input position.
-        work.push(start);
+        if (pos === 0 || !anchored) work.push(start);
         while (work.length) {
           const index = work.pop()!;
           if (visited[index] === generation) continue;
@@ -427,6 +429,7 @@ function compileRegex(root: Pattern) {
             }
           }
         }
+        if (anchored && following.length === 0) return false;
         const empty = work;
         work = following;
         following = empty;

@@ -119,4 +119,12 @@ test("bounded pattern matching honours search, assertions, classes, alternation 
   assert.equal(satisfies({ ...condition, value: "[0-9]+" }, "q42"), true);
   assert.equal(satisfies({ ...condition, value: "^APPROVED:" }, "APPROVED:" + "y".repeat(20000)), true);
   assert.equal(satisfies({ ...condition, value: "a+a+$" }, "aaa"), false);
+  const limit = 8 * 1024 * 1024;
+  const prefix = "APPROVED:";
+  const large = prefix + "x".repeat(limit - prefix.length);
+  assert.equal(safeRegex("^APPROVED:").test(large), true);
+  assert.equal(safeRegex("^REJECTED:").test(large), false);
+  assert.equal(safeRegex("^APPROVED:").test(large + "x"), false);
+  const suffix = "x".repeat(65536) + prefix;
+  assert.equal(safeRegex("^REJECTED:|APPROVED:$").test(suffix), true);
 });
