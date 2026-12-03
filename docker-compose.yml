@@ -1,0 +1,27 @@
+services:
+  mock-server:
+    build: .
+    image: mock-server:latest
+    container_name: mock-server
+    restart: unless-stopped
+    ports:
+      - "${ADMIN_PORT:-3000}:3000"
+      - "${HTTP_GATEWAY_PORT:-3001}:3001"
+      - "${NDB_GATEWAY_PORT:-3002}:3002"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:-}
+      PUBLIC_HTTP_PORT: ${PUBLIC_HTTP_PORT:-${HTTP_GATEWAY_PORT:-3001}}
+      PUBLIC_NDB_PORT: ${PUBLIC_NDB_PORT:-${NDB_GATEWAY_PORT:-3002}}
+      PUBLIC_HTTP_URL: ${PUBLIC_HTTP_URL:-}
+      PUBLIC_NDB_URL: ${PUBLIC_NDB_URL:-}
+      HTTP_UPSTREAM_URL: ${HTTP_UPSTREAM_URL:-}
+      NDB_UPSTREAM_URL: ${NDB_UPSTREAM_URL:-}
+      EOLINK_URL: ${EOLINK_URL:-}
+      EOLINK_ACCESS_TOKEN: ${EOLINK_ACCESS_TOKEN:-}
+      EOLINK_SPACE_ID: ${EOLINK_SPACE_ID:-}
+      EOLINK_PROJECT_ID: ${EOLINK_PROJECT_ID:-}
+    volumes:
+      - mock-server-data:/app/data
+
+volumes:
+  mock-server-data:

@@ -1,0 +1,121 @@
+:root {
+  color-scheme: light;
+  --paper-canvas: #f6f8fb;
+  --paper-sheet: #ffffff;
+  --paper-subtle: #eef2f8;
+  --paper-hover: #e5ecf6;
+  --paper-border: #dce4f0;
+  --paper-border-strong: #c2cfe3;
+  --paper-code: #f3f6fb;
+
+  --ink-primary: #141c2b;
+  --ink-secondary: #4a5568;
+  --ink-muted: #64748b;
+  --ink-on-solid: #ffffff;
+
+  --indigo: #3730a3;
+  --indigo-hover: #4338ca;
+  --indigo-tint: #eef2ff;
+  --indigo-border: #c7d2fe;
+
+  --ochre-fg: #b45309;
+  --ochre-bg: #fef3c7;
+  --ochre-bd: #fcd34d;
+  --teal-fg: #0f766e;
+  --teal-bg: #ccfbf1;
+  --teal-bd: #5eead4;
+  --rose-fg: #be123c;
+  --rose-bg: #ffe4e6;
+  --rose-bd: #fda4af;
+  --emerald-fg: #047857;
+  --emerald-bg: #d1fae5;
+  --emerald-bd: #6ee7b7;
+
+  --up-fg: #be123c;
+  --down-fg: #047857;
+  --scrim: rgba(20, 28, 43, 0.42);
+  --shadow-float: 0 8px 24px rgba(20, 28, 43, 0.12);
+
+  --font-display: "Bricolage Grotesque", "Noto Sans SC", sans-serif;
+  --font-body: "Instrument Sans", "Noto Sans SC", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+
+  --fs-12: 12px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+  --fs-24: 24px;
+  --fs-28: 28px;
+
+  --sp-4: 4px;
+  --sp-8: 8px;
+  --sp-12: 12px;
+  --sp-16: 16px;
+  --sp-24: 24px;
+  --sp-32: 32px;
+  --sp-48: 48px;
+
+  --r-outer: 12px;
+  --r-inner: 8px;
+  --r-ctrl: 6px;
+
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-micro: 120ms;
+  --t-panel: 200ms;
+  --t-status: 280ms;
+
+  --topbar-h: 52px;
+  --sidebar-w: 264px;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --paper-canvas: #0e121b;
+  --paper-sheet: #151b28;
+  --paper-subtle: #1c2434;
+  --paper-hover: #242e42;
+  --paper-border: #2a364d;
+  --paper-border-strong: #3b4b69;
+  --paper-code: #111622;
+
+  --ink-primary: #e6ecf5;
+  --ink-secondary: #a3afc2;
+  --ink-muted: #8492a8;
+
+  --indigo: #6366f1;
+  --indigo-hover: #818cf8;
+  --indigo-tint: rgba(99, 102, 241, 0.16);
+  --indigo-border: rgba(129, 140, 248, 0.38);
+
+  --ochre-fg: #fbbf24;
+  --ochre-bg: rgba(245, 158, 11, 0.15);
+  --ochre-bd: rgba(251, 191, 36, 0.35);
+  --teal-fg: #2dd4bf;
+  --teal-bg: rgba(20, 184, 166, 0.15);
+  --teal-bd: rgba(45, 212, 191, 0.35);
+  --rose-fg: #fb7185;
+  --rose-bg: rgba(244, 63, 94, 0.15);
+  --rose-bd: rgba(251, 113, 133, 0.35);
+  --emerald-fg: #34d399;
+  --emerald-bg: rgba(16, 185, 129, 0.15);
+  --emerald-bd: rgba(52, 211, 153, 0.35);
+
+  --up-fg: #fb7185;
+  --down-fg: #34d399;
+  --scrim: rgba(4, 6, 10, 0.6);
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-micro: 0ms;
+    --t-panel: 0ms;
+    --t-status: 0ms;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    transition-duration: 0ms !important;
+  }
+}
