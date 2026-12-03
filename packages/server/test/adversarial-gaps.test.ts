@@ -426,6 +426,7 @@ test("HTTP proxy preserves chunked request body framing across GET and DELETE me
     Buffer.from(JSON.stringify({ mode: "gzip-chunked", code: "000001.SZ" })),
   );
   const upstreamPeers = new Set<number | undefined>();
+  const observedHeaders: string[] = [];
   const compoundUpstream =
     "http://" +
     (await listen(
@@ -435,7 +436,9 @@ test("HTTP proxy preserves chunked request body framing across GET and DELETE me
         for await (const c of req) chunks.push(c);
         const raw = Buffer.concat(chunks);
         upstreamPeers.add(req.socket.remotePort);
-        const encoding = req.headers["transfer-encoding"];
+        const header = req.headers["transfer-encoding"] ?? "";
+        observedHeaders.push(header);
+        const encoding = header.toLowerCase();
         if (
           !raw.length ||
           !["gzip, chunked", "deflate, chunked"].includes(encoding ?? "")
@@ -503,6 +506,7 @@ test("HTTP proxy preserves chunked request body framing across GET and DELETE me
   assert.equal(stacked.code, 200);
   assert.equal(stacked.text, nextJson);
   assert.equal(upstreamPeers.size, 1);
+  assert.deepEqual(observedHeaders, ["gzip, chunked", "DeFlAtE, chunked", "deflate, chunked"]);
   const logs = await api("capture/logs");
   const transfers = logs.filter(
     (log: any) => log.target === "POST /compound-check",
@@ -551,6 +555,19 @@ test("HTTP proxy preserves chunked request body framing across GET and DELETE me
   });
   assert.equal(extRes.code, 200);
   assert.match(observedTe, /profile=ExactCase/);
+  assert.equal(extRes.text, extBody);
+  const profile = 'IdEnTiTy; profile="ExactCase,  v2;alpha", chunked';
+  const echoed = await sendCompound(profile, Buffer.from(extBody), "IdEnTiTy; name=Case");
+  assert.equal(echoed.code, 200);
+  assert.equal(echoed.text, extBody);
+  assert.equal(observedTe, profile);
+  const latest = async () => (await api("capture/logs")).at(-1).request.body;
+  assert.equal(await latest(), extBody);
+  await sendCompound("gzip; profile=Custom, chunked", gzipSync(extBody));
+  assert.equal(observedTe, "gzip; profile=Custom, chunked");
+  assert.equal(await latest(), "");
+  await sendCompound("chunked", gzipSync(extBody), "gzip; profile=Custom");
+  assert.equal(await latest(), "");
 });
 
 test("SSE capture stream delivers 180KB preview events under backpressure and replays Last-Event-ID", async (t) => {
@@ -590,6 +607,9 @@ test("SSE capture stream delivers 180KB preview events under backpressure and re
   assert.match(buf, /medium-180kb/);
   const idMatch = /^id:\s*(\S+)/m.exec(buf);
   assert.ok(idMatch, "SSE frame includes event id");
+  const firstEvent = JSON.parse(/^data: (.+)$/m.exec(buf)![1]);
+  assert.equal(firstEvent.seq, 1);
+  assert.equal(firstEvent.seq, (await api("capture/logs"))[0].seq);
   abort.abort();
 
   await fetch(gateway + "/missed-while-offline");
@@ -601,7 +621,7 @@ test("SSE capture stream delivers 180KB preview events under backpressure and re
   });
   const reader2 = sse2.body!.getReader();
   let replay = "";
-  while (!replay.includes("missed-while-offline")) {
+  while (!replay.includes("missed-while-offline") || !replay.endsWith("\n\n")) {
     const step = await Promise.race([
       reader2.read(),
       new Promise<{ done: true; value: undefined }>((r) => setTimeout(() => r({ done: true, value: undefined }), 1000)),
@@ -611,6 +631,9 @@ test("SSE capture stream delivers 180KB preview events under backpressure and re
   }
   abort2.abort();
   assert.match(replay, /missed-while-offline/);
+  const replayed = JSON.parse(/^data: (.+)$/m.exec(replay)![1]);
+  assert.equal(replayed.seq, firstEvent.seq + 1);
+  assert.equal(replayed.seq, (await api("capture/logs")).at(-1).seq);
 });
 
 test("Eolink OpenAPI with scalar result.content stays quote4j object and NDB features.params validates unsafe regex", async (t) => {
@@ -805,8 +828,11 @@ test("capture streams resume filtered replay before live entries and isolate slo
   for (let i = 0; i < 33; i++) record("match", preview);
   assert.equal(byteLimited.destroyed, true);
   assert.equal(fast.destroyed, false);
+  const beforeClear = captures.logs.at(-1)!.seq!;
   captures.clear();
   const sent = record();
+  assert.equal(first.seq, 1);
+  assert.equal(sent.seq, beforeClear + 1);
   const expired = new Reply();
   captures.subscribe(expired as unknown as http.ServerResponse, q);
   assert.deepEqual(expired.ids, [sent.id]);
@@ -989,7 +1015,31 @@ test("Eolink business content keeps size and label on import and preserves saved
   const evoEndpoint = await api(evoRoute);
   assert.equal(evoEndpoint.envelopeId, "quote4j");
   await api(evoRoute, "PUT", {
-    scenes: [{ ...evoEndpoint.scenes[0], data: { content: [{ code: "600519.SH" }, { code: "000001.SZ" }] } }],
+    scenes: [
+      {
+        ...evoEndpoint.scenes[0],
+        data: { content: [{ code: "600519.SH" }, { code: "000001.SZ" }] },
+      },
+      {
+        id: "later",
+        name: "下一页",
+        type: "CUSTOM_DATA",
+        data: { content: [{ code: "B" }], pageNo: 3, pageSize: 1, total: 9 },
+      },
+      {
+        id: "empty",
+        name: "空页",
+        type: "CUSTOM_DATA",
+        data: { content: [], pageNo: "2", total: 0 },
+      },
+      {
+        id: "fault",
+        name: "错误",
+        type: "INLINE_ERROR",
+        data: null,
+        inlineError: { status: 400, body: "invalid" },
+      },
+    ],
   });
 
   const upgradedPagedDoc = {
@@ -1026,13 +1076,84 @@ test("Eolink business content keeps size and label on import and preserves saved
       },
     },
   };
-  await api("eolink/import", "POST", { openapiJson: upgradedPagedDoc });
+  const upgrade = await api("eolink/import", "POST", {
+    openapiJson: upgradedPagedDoc,
+  });
+  assert.deepEqual(upgrade.items[0].resets, []);
   const upgradedSaved = await api(evoRoute);
   assert.equal(upgradedSaved.envelopeId, "paged");
+  assert.equal(upgradedSaved.scenes[0].page, undefined);
+  assert.deepEqual(upgradedSaved.scenes[1].data, [{ code: "B", name: "" }]);
+  assert.deepEqual(upgradedSaved.scenes[1].page, {
+    pageNo: 3,
+    pageSize: 1,
+    total: 9,
+  });
+  assert.deepEqual(upgradedSaved.scenes[2].page, { total: 0 });
+  assert.deepEqual(upgradedSaved.scenes[3].inlineError, {
+    status: 400,
+    body: "invalid",
+  });
   const pagedResp = await (await fetch(gateway + "/evolving-list")).json();
   assert.equal(pagedResp.result.total, 2);
   assert.deepEqual(pagedResp.result.content, [
     { code: "600519.SH", name: "" },
     { code: "000001.SZ", name: "" },
   ]);
+});
+
+test("Eolink merge follows imported built-in envelopes and retains a selected custom envelope", async (t) => {
+  const { api, http: gateway } = await fixture(t);
+  const business = {
+    type: "object",
+    properties: { label: { type: "string" } },
+  };
+  const wrapped = { type: "object", properties: { result: business } };
+  const merge = (schema: object) =>
+    api("eolink/import", "POST", {
+      openapiJson: {
+        openapi: "3.0.0",
+        paths: {
+          "/badge": {
+            get: {
+              responses: {
+                200: { content: { "application/json": { schema } } },
+              },
+            },
+          },
+        },
+      },
+    });
+  const created = await merge(business);
+  const route = "http-endpoints/" + created.items[0].id;
+  const original = await api(route);
+  const sample = { label: "保留" };
+  await api(route, "PUT", {
+    scenes: [{ ...original.scenes[0], data: sample }],
+  });
+  const result = async () => {
+    const response = await fetch(gateway + "/badge");
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  await merge(wrapped);
+  assert.equal((await api(route)).envelopeId, "quote4j");
+  assert.deepEqual(await result(), {
+    code: 0,
+    message: "SUCCESS",
+    result: sample,
+  });
+  await merge(business);
+  assert.equal((await api(route)).envelopeId, "none");
+  assert.deepEqual(await result(), sample);
+  const custom = await api("envelopes", "POST", {
+    name: "业务外壳",
+    mode: "MOUNT_PATH",
+    mountPath: "payload",
+    skeleton: {},
+  });
+  await api(route, "PUT", { envelopeId: custom.id });
+  await merge(wrapped);
+  assert.equal((await api(route)).envelopeId, custom.id);
+  assert.deepEqual(await result(), { payload: sample });
 });

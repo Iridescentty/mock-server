@@ -9,6 +9,7 @@ import {
 import type {
   EolinkRequest,
   Field,
+  HttpEndpoint,
   ObjectValue,
   Param,
   SystemConfig,
@@ -308,6 +309,67 @@ function readPaths(doc: Obj, options: EolinkRequest) {
     }
   return result;
 }
+
+function contentList(schema: Field) {
+  return schema.type === "Object"
+    ? schema.children?.find((f) => f.key === "content" && listTypes.has(f.type))
+    : undefined;
+}
+
+function migrateEnvelope(
+  endpoint: HttpEndpoint,
+  envelopeId: string,
+  schema: Field,
+): Field {
+  const previous = endpoint.schema;
+  if (endpoint.envelopeId === envelopeId) return previous;
+
+  const content = contentList(previous);
+  if (endpoint.envelopeId === "quote4j" && envelopeId === "paged" && content) {
+    for (const scene of endpoint.scenes) {
+      if (scene.type !== "CUSTOM_DATA") continue;
+      const data = scene.data;
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        scene.data = Array.isArray(data) ? data : [];
+        continue;
+      }
+      for (const key of ["pageNo", "pageSize", "total"] as const) {
+        const value = data[key];
+        if (typeof value === "number") {
+          scene.page ??= {};
+          scene.page[key] = value;
+        }
+      }
+      scene.data = Array.isArray(data.content) ? data.content : [];
+    }
+    endpoint.envelopeId = envelopeId;
+    return { ...content, key: "" };
+  }
+
+  const oldPreset = envelopes.find((e) => e.id === endpoint.envelopeId);
+  if (!endpoint.source || !oldPreset?.builtin) return previous;
+  endpoint.envelopeId = envelopeId;
+  if (
+    oldPreset.id === "paged" &&
+    envelopeId === "quote4j" &&
+    contentList(schema)
+  ) {
+    for (const scene of endpoint.scenes) {
+      if (scene.type === "CUSTOM_DATA") {
+        scene.data = (
+          wrap(oldPreset, scene.data, scene.page) as ObjectValue
+        ).result;
+      }
+    }
+    return {
+      key: "",
+      type: "Object",
+      children: [{ ...previous, key: "content" }],
+    };
+  }
+  return previous;
+}
+
 export async function eolink(
   store: Store,
   options: EolinkRequest,
@@ -360,31 +422,11 @@ export async function eolink(
           existing.envelopeId === "columnar"
         )
           item.schema = existing.schema;
-        let priorSchema = existing.schema;
-        if (
-          existing.source &&
-          existing.envelopeId === "paged" &&
-          item.envelopeId === "quote4j" &&
-          item.schema.type === "Object" &&
-          item.schema.children?.some(
-            (f) => f.key === "content" && listTypes.has(f.type),
-          )
-        ) {
-          const preset = envelopes.find((e) => e.id === "paged")!;
-          for (const scene of existing.scenes) {
-            if (scene.type === "CUSTOM_DATA") {
-              scene.data = (
-                wrap(preset, scene.data, scene.page) as ObjectValue
-              ).result;
-            }
-          }
-          existing.envelopeId = item.envelopeId;
-          priorSchema = {
-            key: "",
-            type: "Object",
-            children: [{ ...existing.schema, key: "content" }],
-          };
-        }
+        const priorSchema = migrateEnvelope(
+          existing,
+          item.envelopeId,
+          item.schema,
+        );
         compare(priorSchema, item.schema, "$");
         Object.assign(existing, {
           params: item.params,

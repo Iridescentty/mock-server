@@ -26,11 +26,38 @@ export async function body(req: IncomingMessage, limit = maxHttpBodyBytes) {
   }
   return Buffer.concat(chunks);
 }
-export function codingList(header: string | undefined): string[] {
-  return (header ?? "")
-    .split(",")
-    .map((coding) => coding.trim().toLowerCase())
-    .filter(Boolean);
+interface Coding {
+  raw: string;
+  name: string;
+  hasParameters: boolean;
+}
+
+export function codingList(header = ""): Coding[] {
+  const codings: Coding[] = [];
+  let start = 0;
+  let quoted = false;
+  for (let i = 0; i <= header.length; i++) {
+    if (i < header.length) {
+      if (quoted && header[i] === "\\" && i + 1 < header.length) {
+        i++;
+        continue;
+      }
+      if (header[i] === '"') quoted = !quoted;
+      if (header[i] !== "," || quoted) continue;
+    }
+    const raw = header.slice(start, i).trim();
+    start = i + 1;
+    if (!raw) continue;
+    const separator = raw.indexOf(";");
+    const token = separator < 0 ? raw : raw.slice(0, separator);
+    codings.push({
+      raw,
+      name: quoted ? "" : token.trim().toLowerCase(),
+      hasParameters:
+        separator >= 0 && raw.slice(separator + 1).trim().length > 0,
+    });
+  }
+  return codings;
 }
 export function cleanHeaders(headers: IncomingHttpHeaders) {
   const skip = new Set([
@@ -123,14 +150,14 @@ export class Preview extends Transform {
     );
     const transfer = codingList(headers["transfer-encoding"]);
     // IncomingMessage has already removed the final chunk framing.
-    if (transfer.at(-1) === "chunked") transfer.pop();
+    if (transfer.at(-1)?.name === "chunked") transfer.pop();
     const encodings = [
       ...codingList(headers["content-encoding"]),
       ...transfer,
-    ].filter((coding) => coding !== "identity");
+    ].filter((coding) => coding.name !== "identity");
     this.plain = text && encodings.length === 0;
-    if (!text || encodings.length !== 1) return;
-    switch (encodings[0]) {
+    if (!text || encodings.length !== 1 || encodings[0].hasParameters) return;
+    switch (encodings[0].name) {
       case "gzip":
         this.decoder = createGunzip();
         break;

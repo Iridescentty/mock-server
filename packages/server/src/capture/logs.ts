@@ -85,13 +85,13 @@ export class Captures {
   logs: CaptureLog[] = [];
   private recorded = 0;
   private clients = new Map<ServerResponse, Subscription>();
-  record(entry: Omit<CaptureLog, "timestamp" | "id">) {
+  record(entry: Omit<CaptureLog, "timestamp" | "id" | "seq">) {
     const log = {
       ...entry,
       timestamp: new Date().toISOString(),
       id: randomUUID(),
+      seq: ++this.recorded,
     };
-    this.recorded++;
     this.logs.push(log);
     if (this.logs.length > 1000) this.logs.shift();
     let event: ReturnType<typeof frame> | undefined;

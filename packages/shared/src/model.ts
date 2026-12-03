@@ -147,6 +147,7 @@ export interface DatabaseState extends Catalog {
 }
 export interface CaptureLog {
   id: string;
+  seq?: number;
   timestamp: string;
   protocol: "HTTP" | "NDB-SQL" | "NDB-OpenAPI";
   clientIp: string;

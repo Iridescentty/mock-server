@@ -119,16 +119,20 @@ export function httpGateway(
         const headers = cleanHeaders(req.headers);
         if (req.headers["transfer-encoding"] !== undefined) {
           const codings = codingList(req.headers["transfer-encoding"]);
+          const names = codings.map((coding) => coding.name);
           if (
             req.headers["content-length"] !== undefined ||
-            codings.at(-1) !== "chunked" ||
-            codings.indexOf("chunked") !== codings.length - 1
+            names.includes("") ||
+            names.at(-1) !== "chunked" ||
+            names.indexOf("chunked") !== names.length - 1
           ) {
             res.setHeader("connection", "close");
             fail(400, "请求体传输编码无效");
             return;
           }
-          headers["transfer-encoding"] = codings.join(", ");
+          headers["transfer-encoding"] = codings
+            .map((coding) => coding.raw)
+            .join(", ");
         }
         const upload = new Preview(req.headers);
         const upstream = transport(url).request(

@@ -246,4 +246,8 @@ test("HTTPS recording, internal debug and bounded captures", async (t) => {
     captures.record({ ...entry, id: undefined, target: "request " + i });
   assert.equal(captures.logs.length, 1000);
   assert.equal(captures.logs[0].target, "request 3");
+  assert.deepEqual(
+    captures.logs.map((log) => log.seq),
+    Array.from({ length: 1000 }, (_, i) => entry.seq + 4 + i),
+  );
 });
