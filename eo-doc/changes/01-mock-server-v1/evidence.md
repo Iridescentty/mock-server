@@ -24,11 +24,11 @@
 
 | 工作区 | 结果 |
 |--------|------|
-| `@mock-server/server` | 28/28 通过 |
+| `@mock-server/server` | 30/30 通过 |
 | `@mock-server/shared` | 6/6 通过 |
-| `@mock-server/web` | 34/34 通过 |
+| `@mock-server/web` | 35/35 通过 |
 
-`@mock-server/web` 的 34 项测试覆盖：
+`@mock-server/web` 的 35 项测试覆盖：
 
 - 表格剪贴板粘贴、空尾格边界、按 Key 新建字段、删除字段与多 `CUSTOM_DATA` 场景字段结构实时同步对齐
 - 包壳冲突二选一固定支持切换为 `无包壳`（`none`）并完整保留粘贴 JSON 根节点结构
@@ -108,8 +108,8 @@
 
 ## 怎么验
 
-- **AC-1**：容器探测已覆盖 `:3000` 工作台与健康接口、`:3001` 同名路径隔离与 `508`、`:3002` 的 HTTP 说明接口与 `ncloud` 握手。CORS 反射、录制防自环与无子协议握手由 `packages/server/test/*.test.ts` 覆盖，28 项全部通过。
-- **AC-2 至 AC-8**：全仓 `npm test` 共 68 项全部通过，前端多自定义数据场景 `schema` 实时对齐、包壳冲突切换 `无包壳` 保留完整根结构、SSE 重连补拉与 `features.params` 正则拦截均已在单测与交互走查中走通。
+- **AC-1**：容器探测已覆盖 `:3000` 工作台与健康接口、`:3001` 同名路径隔离与 `508`、`:3002` 的 HTTP 说明接口与 `ncloud` 握手。CORS 反射、录制防自环与无子协议握手由 `packages/server/test/*.test.ts` 覆盖，30 项全部通过。
+- **AC-2 至 AC-8**：全仓 `npm test` 共 71 项全部通过，前端多自定义数据场景 `schema` 实时对齐、包壳冲突切换 `无包壳` 保留完整根结构、SSE 重连补拉与单调序号 `seq` 全序合并、`features.params` 正则拦截均已在单测与交互走查中走通。
 - **AC-9**：复现方法：先 `npm run build && npm start`，再执行 `node packages/web/test/e2e/seed.mjs`，然后执行 `node packages/web/test/e2e/audit.mjs http://127.0.0.1:3000 <输出目录>`。脚本会打印 12 组视口/主题矩阵与 21 项交互结果，任何失败都会以非零退出码结束。
 - **AC-10**：执行 `docker compose up -d --build`，再执行 `curl :3000/admin-api/health`。之后执行 `docker compose down` 再执行 `up`，此前写入的数据仍在。
 - 本 change 没有人工验收项，因此不生成 `acceptance.md`。

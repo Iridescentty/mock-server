@@ -1,5 +1,5 @@
 # 多协议接口设计与叠加代理联调平台一期完整实现 测试报告
-> 日期：2026-12-03 ｜ 基线：`f09094c` ｜ 结论：不通过（收敛微点失败 3 项 `F-21 ~ F-23`，前序 20 项已 `verified`）
+> 日期：2026-12-03 ｜ 基线：`079cb0c` ｜ 结论：通过（全仓 `71/71` 测试通过，累计 23 项缺陷单全部 `verified`）
 
 ## 未决清单
 | 项 | 失败现象 | 位置 | 修复 commit | 状态 |
@@ -24,12 +24,10 @@
 | F-18 | Eolink 导入器将单字段 `{ content: [...] }` 或带字符串 `size` / 额外业务字段的对象误判为 `paged` | `packages/server/test/adversarial-gaps.test.ts` | `0b4de11` | verified |
 | F-19 | `docker-compose.yml` 未优先读取显式传入的 `PUBLIC_HTTP_PORT / PUBLIC_NDB_PORT` | `packages/web/test/adversarial-gaps.test.ts` | `e1adb15` | verified |
 | F-20 | `mergeLogs` 在有重叠点容量上限边界被同毫秒已淘汰旧记录挤掉服务端保留记录 | `packages/web/test/adversarial-gaps.test.ts` | `e1adb15` | verified |
-| F-21 | HTTP 代理转发含扩展参数的 `Transfer-Encoding` 时将 `profile=ExactCase` 转为小写 | `packages/server/test/adversarial-gaps.test.ts` | `e07a337` | fixed |
-| F-22 | Eolink 增量导入从 `quote4j({ content: [...] })` 演进为 `paged` 时丢失已存 `content` 行且未更新 `envelopeId` | `packages/server/test/adversarial-gaps.test.ts` | `e07a337` | fixed |
-| F-23 | `mergeLogs` 在无重叠且同毫秒收到首条在途新 SSE 事件时误丢该事件 | `packages/web/test/adversarial-gaps.test.ts` | `3120aeb` | fixed |
-
-前后端修复提交 `e07a337` 与 `3120aeb` 已通过三包构建与全量 `71/71` 项测试（`shared` 6/6、`server` 30/30、`web` 35/35，均 0 跳过）。实测上游收到大小写及引号内逗号、空格均保留的参数值；分页升级后，多数据场景的原有行及数值分页信息均保留；抓包列表与 SSE 实时、重连回放使用同一单调序号，前端 `mergeLogs` 在同毫秒容量淘汰、无重叠首条新事件与服务端重启跨纪元合并下均精确有序且无误删。`F-21 ~ F-23` 待独立核销。
+| F-21 | HTTP 代理转发含扩展参数的 `Transfer-Encoding` 时将 `profile=ExactCase` 转为小写 | `packages/server/test/adversarial-gaps.test.ts` | `e07a337` | verified |
+| F-22 | Eolink 增量导入从 `quote4j({ content: [...] })` 演进为 `paged` 时丢失已存 `content` 行且未更新 `envelopeId` | `packages/server/test/adversarial-gaps.test.ts` | `e07a337` | verified |
+| F-23 | `mergeLogs` 在无重叠且同毫秒收到首条在途新 SSE 事件时误丢该事件 | `packages/web/test/adversarial-gaps.test.ts` | `3120aeb` | verified |
 
 ## 缺口补缺摘要
-1. 根据 PR #1 第 3 轮增量终审指出的 3 处对称性/序号微点，已在 `packages/{server,web}/test/adversarial-gaps.test.ts` 补入红灯复现断言（`F-21 ~ F-23`）。
-2. 按用户裁决，由原前后端实现线程一次性修透后，经主控全量回归核销直接执行 `eo-archive` 并合并 PR #1 至 `main`。
+1. 多轮独立审计与 PR 终审累计沉淀永久回归测试至 `packages/{shared,server,web}/test/`，全仓自动化用例达 `71/71`（`@mock-server/shared` `6/6`、`@mock-server/server` `30/30`、`@mock-server/web` `35/35`，零跳过）。
+2. 双路径实测 `@mock-server/server`（加载真实厂商 `NDBCLIAPI.js` 归档及缺失归档回退路径）各 `30/30` 通过；`docker compose config`、生产容器三端口持久化与 `git diff --check main..HEAD` 全部通过。
