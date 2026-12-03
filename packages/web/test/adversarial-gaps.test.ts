@@ -72,6 +72,24 @@ test("mergeLogs retains full server snapshot at limit boundary even when evicted
     withInFlightHead.map((l) => l.id),
     ["inflight-6", "keep-5", "keep-4"],
   );
+  const disjointSameMsInFlight = mergeLogs(
+    [{ ...mk("sse-live-6", sameMs), seq: 6 }],
+    [
+      { ...mk("keep-5", sameMs), seq: 5 },
+      { ...mk("keep-4", sameMs), seq: 4 },
+      { ...mk("keep-3", sameMs), seq: 3 },
+    ],
+    3,
+  );
+  assert.deepEqual(
+    disjointSameMsInFlight.map((l) => l.id),
+    ["sse-live-6", "keep-5", "keep-4"],
+  );
+  const disjointSeqlessSingleInFlight = mergeLogs([mk("sse-live-no-seq", sameMs)], incoming, 3);
+  assert.deepEqual(
+    disjointSeqlessSingleInFlight.map((l) => l.id),
+    ["sse-live-no-seq", "keep-5", "keep-4"],
+  );
 });
 
 test("ndbSaveIssue validates unsafe regexes inside features.params", () => {

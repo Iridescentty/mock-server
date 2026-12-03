@@ -1,5 +1,5 @@
 # 多协议接口设计与叠加代理联调平台一期完整实现 测试报告
-> 日期：2026-12-03 ｜ 基线：`21f6cea` ｜ 结论：通过（全仓 `70/70` 测试通过，累计 20 项缺陷单全部 `verified`）
+> 日期：2026-12-03 ｜ 基线：`f09094c` ｜ 结论：不通过（收敛微点失败 3 项 `F-21 ~ F-23`，前序 20 项已 `verified`）
 
 ## 未决清单
 | 项 | 失败现象 | 位置 | 修复 commit | 状态 |
@@ -19,12 +19,15 @@
 | F-13 | `~180KB` 抓包预览触发 SSE 背压时连接被立即销毁丢事件，且不支持 `Last-Event-ID` 补拉 | `packages/server/test/adversarial-gaps.test.ts` | `99a4661` | verified |
 | F-14 | Eolink 含普通 `result.content: string` 的 OpenAPI 被误判为 `paged` 且 NDB `features.params` 保存漏检高危正则 | `packages/server/test/adversarial-gaps.test.ts` | `99a4661` | verified |
 | F-15 | 前端 `ndbSaveIssue` 未拦截 `features.params` 高危正则且 `DataTab` 自定义包壳粘贴 `quote4j` 需切换 `none` 保留根结构 | `packages/web/test/adversarial-gaps.test.ts` | `4a2c78e` | verified |
-| F-16 | `safeRegex` / `satisfies` 对 `>16,384` 字符合法输入硬性返回 `false` 导致 `^APPROVED:` 等常规正则失配 | `packages/shared/test/adversarial-gaps.test.ts` | `0b4de11` | verified |
-| F-17 | HTTP 代理转发复合 `Transfer-Encoding: gzip, chunked` 请求时丢失编码链导致上游收到空体返 `400` | `packages/server/test/adversarial-gaps.test.ts` | `0b4de11` | verified |
+| F-16 | `safeRegex` / `satisfies` 对 `>16,384` 字符合法输入硬性返回 `false` | `packages/shared/test/adversarial-gaps.test.ts` | `0b4de11` | verified |
+| F-17 | HTTP 代理转发复合 `Transfer-Encoding: gzip, chunked` 请求时丢失编码链 | `packages/server/test/adversarial-gaps.test.ts` | `0b4de11` | verified |
 | F-18 | Eolink 导入器将单字段 `{ content: [...] }` 或带字符串 `size` / 额外业务字段的对象误判为 `paged` | `packages/server/test/adversarial-gaps.test.ts` | `0b4de11` | verified |
 | F-19 | `docker-compose.yml` 未优先读取显式传入的 `PUBLIC_HTTP_PORT / PUBLIC_NDB_PORT` | `packages/web/test/adversarial-gaps.test.ts` | `e1adb15` | verified |
-| F-20 | `mergeLogs` 在容量上限边界被同毫秒已淘汰旧记录挤掉服务端保留记录 | `packages/web/test/adversarial-gaps.test.ts` | `e1adb15` | verified |
+| F-20 | `mergeLogs` 在有重叠点容量上限边界被同毫秒已淘汰旧记录挤掉服务端保留记录 | `packages/web/test/adversarial-gaps.test.ts` | `e1adb15` | verified |
+| F-21 | HTTP 代理转发含扩展参数的 `Transfer-Encoding` 时将 `profile=ExactCase` 转为小写 | `packages/server/test/adversarial-gaps.test.ts` | — | open |
+| F-22 | Eolink 增量导入从 `quote4j({ content: [...] })` 演进为 `paged` 时丢失已存 `content` 行且未更新 `envelopeId` | `packages/server/test/adversarial-gaps.test.ts` | — | open |
+| F-23 | `mergeLogs` 在无重叠且同毫秒收到首条在途新 SSE 事件时误丢该事件 | `packages/web/test/adversarial-gaps.test.ts` | — | open |
 
 ## 缺口补缺摘要
-1. 三轮独立审计与 PR 终审累计沉淀永久回归测试至 `packages/{shared,server,web}/test/`，全仓自动化用例达 `70/70`（`@mock-server/shared` `6/6`、`@mock-server/server` `29/29`、`@mock-server/web` `35/35`，零跳过）。
-2. 双路径实测 `@mock-server/server`（加载真实厂商 `NDBCLIAPI.js` 归档及缺失归档回退路径）各 `29/29` 通过；`docker compose config` 显式与回退公布端口双场景及 `git diff --check main..HEAD` 全部通过。
+1. 根据 PR #1 第 3 轮增量终审指出的 3 处对称性/序号微点，已在 `packages/{server,web}/test/adversarial-gaps.test.ts` 补入红灯复现断言（`F-21 ~ F-23`）。
+2. 按用户裁决，由原前后端实现线程一次性修透后，经主控全量回归核销直接执行 `eo-archive` 并合并 PR #1 至 `main`。

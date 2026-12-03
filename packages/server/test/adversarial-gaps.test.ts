@@ -511,6 +511,46 @@ test("HTTP proxy preserves chunked request body framing across GET and DELETE me
     transfers.map((log: any) => log.request.body),
     [compoundRes.text, nextJson, ""],
   );
+
+  let observedTe = "";
+  const extUpstream =
+    "http://" +
+    (await listen(
+      t,
+      http.createServer(async (req, res) => {
+        observedTe = String(req.headers["transfer-encoding"] ?? "");
+        const chunks: Buffer[] = [];
+        for await (const c of req) chunks.push(c);
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(Buffer.concat(chunks));
+      }),
+    ));
+  await api("system-config", "PUT", { httpUpstreamUrl: extUpstream });
+  const extBody = JSON.stringify({ exact: true });
+  const extRes = await new Promise<{ code: number; text: string }>((resolve, reject) => {
+    const req = http.request(
+      {
+        host: "127.0.0.1",
+        port: ports.http,
+        path: "/ext-te-check",
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "transfer-encoding": "identity; profile=ExactCase, chunked",
+        },
+      },
+      async (res) => {
+        const out: Buffer[] = [];
+        for await (const c of res) out.push(c);
+        resolve({ code: res.statusCode ?? 0, text: Buffer.concat(out).toString() });
+      },
+    );
+    req.on("error", reject);
+    req.write(extBody.slice(0, 6));
+    req.end(extBody.slice(6));
+  });
+  assert.equal(extRes.code, 200);
+  assert.match(observedTe, /profile=ExactCase/);
 });
 
 test("SSE capture stream delivers 180KB preview events under backpressure and replays Last-Event-ID", async (t) => {
@@ -915,4 +955,84 @@ test("Eolink business content keeps size and label on import and preserves saved
     size: "",
     label: "",
   });
+
+  const bareContentDoc = {
+    openapi: "3.0.0",
+    paths: {
+      "/evolving-list": {
+        get: {
+          responses: {
+            200: {
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      result: {
+                        type: "object",
+                        properties: {
+                          content: { type: "array", items: { type: "object", properties: { code: { type: "string" } } } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+  const initImport = await api("eolink/import", "POST", { openapiJson: bareContentDoc });
+  const evoRoute = "http-endpoints/" + initImport.items[0].id;
+  const evoEndpoint = await api(evoRoute);
+  assert.equal(evoEndpoint.envelopeId, "quote4j");
+  await api(evoRoute, "PUT", {
+    scenes: [{ ...evoEndpoint.scenes[0], data: { content: [{ code: "600519.SH" }, { code: "000001.SZ" }] } }],
+  });
+
+  const upgradedPagedDoc = {
+    openapi: "3.0.0",
+    paths: {
+      "/evolving-list": {
+        get: {
+          responses: {
+            200: {
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      result: {
+                        type: "object",
+                        properties: {
+                          content: {
+                            type: "array",
+                            items: { type: "object", properties: { code: { type: "string" }, name: { type: "string" } } },
+                          },
+                          pageNo: { type: "integer" },
+                          pageSize: { type: "integer" },
+                          total: { type: "integer" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+  await api("eolink/import", "POST", { openapiJson: upgradedPagedDoc });
+  const upgradedSaved = await api(evoRoute);
+  assert.equal(upgradedSaved.envelopeId, "paged");
+  const pagedResp = await (await fetch(gateway + "/evolving-list")).json();
+  assert.equal(pagedResp.result.total, 2);
+  assert.deepEqual(pagedResp.result.content, [
+    { code: "600519.SH", name: "" },
+    { code: "000001.SZ", name: "" },
+  ]);
 });
