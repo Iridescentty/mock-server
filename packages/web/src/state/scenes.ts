@@ -147,6 +147,13 @@ export function appendLog(list: CaptureLog[], log: CaptureLog, limit = 1000): Ca
 export function mergeLogs(current: CaptureLog[], incoming: CaptureLog[], limit = 1000): CaptureLog[] {
   if (limit <= 0) return [];
   const ts = (l: CaptureLog) => Date.parse(l.timestamp) || 0;
+  const hasSeq = (l: CaptureLog): l is CaptureLog & { seq: number } => typeof l.seq === "number";
+  const compareLogs = (a: CaptureLog, b: CaptureLog) => {
+    const dt = ts(b) - ts(a);
+    if (dt !== 0) return dt;
+    if (hasSeq(a) && hasSeq(b)) return b.seq - a.seq;
+    return 0;
+  };
   const dedupe = (items: CaptureLog[]) => {
     const seen = new Set<string>();
     const out: CaptureLog[] = [];
@@ -161,12 +168,13 @@ export function mergeLogs(current: CaptureLog[], incoming: CaptureLog[], limit =
   const serverLogs = dedupe(incoming);
   if (!serverLogs.length) {
     const onlyCurrent = dedupe(current);
-    onlyCurrent.sort((a, b) => ts(b) - ts(a));
+    onlyCurrent.sort(compareLogs);
     return onlyCurrent.length > limit ? onlyCurrent.slice(0, limit) : onlyCurrent;
   }
 
   const incomingIds = new Set(serverLogs.map((l) => l.id));
-  const headTs = ts(serverLogs[0]);
+  const head = serverLogs[0];
+  const headTs = ts(head);
   const firstOverlapIdx = current.findIndex((l) => incomingIds.has(l.id));
 
   const inFlight: CaptureLog[] = [];
@@ -174,7 +182,17 @@ export function mergeLogs(current: CaptureLog[], incoming: CaptureLog[], limit =
   current.forEach((l, idx) => {
     if (incomingIds.has(l.id)) return;
     const t = ts(l);
-    if (t > headTs || (firstOverlapIdx >= 0 && idx < firstOverlapIdx && t >= headTs)) {
+    let isNew = false;
+    if (t > headTs) {
+      isNew = true;
+    } else if (t === headTs) {
+      if (hasSeq(l) && hasSeq(head)) {
+        isNew = l.seq > head.seq;
+      } else {
+        isNew = (firstOverlapIdx >= 0 && idx < firstOverlapIdx) || (firstOverlapIdx < 0 && current.length < limit);
+      }
+    }
+    if (isNew) {
       inFlight.push(l);
     } else if (serverLogs.length < limit) {
       trailingHistory.push(l);
@@ -182,7 +200,7 @@ export function mergeLogs(current: CaptureLog[], incoming: CaptureLog[], limit =
   });
 
   const combined = dedupe([...inFlight, ...serverLogs, ...trailingHistory]);
-  combined.sort((a, b) => ts(b) - ts(a));
+  combined.sort(compareLogs);
   return combined.length > limit ? combined.slice(0, limit) : combined;
 }
 

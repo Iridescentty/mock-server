@@ -222,6 +222,30 @@ test("mergeLogs reconciles reconnect gap newest-first with deduplication and lim
 
   const outOfOrder = mergeLogs([l1, l4], [l3, l2], 4);
   assert.deepEqual(outOfOrder.map((l) => l.id), ["4", "3", "2", "1"]);
+
+  const seqSameMs = mergeLogs(
+    [
+      log({ id: "evicted-seq-1", timestamp: sameMs, seq: 1 }),
+      log({ id: "inflight-seq-6", timestamp: sameMs, seq: 6 }),
+    ],
+    [
+      log({ id: "srv-seq-5", timestamp: sameMs, seq: 5 }),
+      log({ id: "srv-seq-4", timestamp: sameMs, seq: 4 }),
+      log({ id: "srv-seq-3", timestamp: sameMs, seq: 3 }),
+    ],
+    3,
+  );
+  assert.deepEqual(seqSameMs.map((l) => l.id), ["inflight-seq-6", "srv-seq-5", "srv-seq-4"]);
+
+  const restartCrossEpoch = mergeLogs(
+    [log({ id: "prev-epoch-high-seq", timestamp: "2026-12-03T01:00:01.000Z", seq: 500 })],
+    [
+      log({ id: "new-epoch-2", timestamp: "2026-12-03T01:00:02.000Z", seq: 2 }),
+      log({ id: "new-epoch-1", timestamp: "2026-12-03T01:00:02.000Z", seq: 1 }),
+    ],
+    5,
+  );
+  assert.deepEqual(restartCrossEpoch.map((l) => l.id), ["new-epoch-2", "new-epoch-1", "prev-epoch-high-seq"]);
 });
 
 test("gatewayAddresses and gatewayPorts prefer public addresses and mapped ports", () => {
