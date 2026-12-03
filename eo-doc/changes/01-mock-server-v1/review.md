@@ -42,9 +42,11 @@ summary: 纳入 PR 第 3 轮增量终审指出的 2 项微观演进/参数边界
 | P1-16 | P1 | Thompson NFA 正则执行器移除 `16,384` 截断并支持 `8 MiB` 合法请求体线性匹配 | `packages/shared/src/http.ts:82,390-435` | implementation | verified |
 | P2-6 | P2 | `docker-compose.yml` 优先尊重显式 `PUBLIC_HTTP_PORT / PUBLIC_NDB_PORT` | `docker-compose.yml:13-14` | implementation | verified |
 | P2-7 | P2 | `mergeLogs` 在 `1000` 条缓冲满且有重叠点时剔除同毫秒已淘汰旧记录 | `packages/web/src/state/scenes.ts:147-187` | implementation | verified |
-| P1-17 | P1 | HTTP 代理转发 `Transfer-Encoding` 时将分号后的扩展参数值一并转为小写（如 `profile=ExactCase → profile=exactcase`） | `packages/server/src/http-gateway/io.ts:29-34`, `packages/server/src/http-gateway/index.ts:128` | implementation | open |
-| P1-18 | P1 | Eolink 增量合并缺少 `quote4j({ content: [...] }) → paged` 反向升级对称迁移，导致已存 `content` 行数据被清空且 `envelopeId` 未切为 `paged` | `packages/server/src/services/eolink-importer.ts:363-393` | implementation | open |
+| P1-17 | P1 | HTTP 代理转发 `Transfer-Encoding` 时将分号后的扩展参数值一并转为小写（如 `profile=ExactCase → profile=exactcase`） | `packages/server/src/http-gateway/io.ts:29-34`, `packages/server/src/http-gateway/index.ts:128`（修复提交 `e07a337`） | implementation | fixed |
+| P1-18 | P1 | Eolink 增量合并缺少 `quote4j({ content: [...] }) → paged` 反向升级对称迁移，导致已存 `content` 行数据被清空且 `envelopeId` 未切为 `paged` | `packages/server/src/services/eolink-importer.ts:363-393`（修复提交 `e07a337`） | implementation | fixed |
 | P2-8 | P2 | `CaptureLog` 缺少服务端单调递增 `seq`，导致前端 `mergeLogs` 在无重叠且同毫秒到达首条新 SSE 事件时误丢新事件 | `packages/shared/src/model.ts:148-164`, `packages/server/src/capture/logs.ts:89-95`, `packages/web/src/state/scenes.ts:147-187` | implementation | open |
+
+抓包序号的共享契约与服务端写入已在 `e07a337` 完成。P2-8 保持 open，待前端使用 `seq` 完成合并与复验。
 
 ## AC 覆盖检查
 

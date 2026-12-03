@@ -24,9 +24,11 @@
 | F-18 | Eolink 导入器将单字段 `{ content: [...] }` 或带字符串 `size` / 额外业务字段的对象误判为 `paged` | `packages/server/test/adversarial-gaps.test.ts` | `0b4de11` | verified |
 | F-19 | `docker-compose.yml` 未优先读取显式传入的 `PUBLIC_HTTP_PORT / PUBLIC_NDB_PORT` | `packages/web/test/adversarial-gaps.test.ts` | `e1adb15` | verified |
 | F-20 | `mergeLogs` 在有重叠点容量上限边界被同毫秒已淘汰旧记录挤掉服务端保留记录 | `packages/web/test/adversarial-gaps.test.ts` | `e1adb15` | verified |
-| F-21 | HTTP 代理转发含扩展参数的 `Transfer-Encoding` 时将 `profile=ExactCase` 转为小写 | `packages/server/test/adversarial-gaps.test.ts` | — | open |
-| F-22 | Eolink 增量导入从 `quote4j({ content: [...] })` 演进为 `paged` 时丢失已存 `content` 行且未更新 `envelopeId` | `packages/server/test/adversarial-gaps.test.ts` | — | open |
+| F-21 | HTTP 代理转发含扩展参数的 `Transfer-Encoding` 时将 `profile=ExactCase` 转为小写 | `packages/server/test/adversarial-gaps.test.ts` | `e07a337` | fixed |
+| F-22 | Eolink 增量导入从 `quote4j({ content: [...] })` 演进为 `paged` 时丢失已存 `content` 行且未更新 `envelopeId` | `packages/server/test/adversarial-gaps.test.ts` | `e07a337` | fixed |
 | F-23 | `mergeLogs` 在无重叠且同毫秒收到首条在途新 SSE 事件时误丢该事件 | `packages/web/test/adversarial-gaps.test.ts` | — | open |
+
+后端修复提交 `e07a337` 已通过三包构建。共享层 6/6，服务端真实 H5 SDK 和缺失归档回退各 30/30，均无跳过。实测上游收到大小写及引号内逗号、空格均保留的参数值；分页升级后，多数据场景的原有行及数值分页信息均保留。抓包列表与 SSE 实时、重连回放使用同一序号，滚动淘汰与清空后继续递增。F-21、F-22 待独立核销，F-23 待前端处理。
 
 ## 缺口补缺摘要
 1. 根据 PR #1 第 3 轮增量终审指出的 3 处对称性/序号微点，已在 `packages/{server,web}/test/adversarial-gaps.test.ts` 补入红灯复现断言（`F-21 ~ F-23`）。
